@@ -12,13 +12,14 @@ export interface GlobeSceneCallbacks {
   onPinsUpdate: (pins: ProjectedGlobePin[]) => void;
 }
 
-interface ParticleState {
+interface DotState {
   normal: THREE.Vector3;
   basePos: THREE.Vector3;
   baseQuat: THREE.Quaternion;
   pop: number;
   vel: number;
-  phase: number;
+  colorIdx: number;
+  colored: boolean;
 }
 
 export class GlobeScene {
@@ -33,17 +34,19 @@ export class GlobeScene {
   private clouds: THREE.Group[] = [];
   private pinMeshes: Map<number, THREE.Mesh> = new Map();
   private landmarkGroups: Map<number, THREE.Group> = new Map();
-  private arcGroup = new THREE.Group();
+  private activeArcGroup = new THREE.Group();
   private planeGroup: THREE.Group;
   private planeArcT = 1;
   private planeStart = new THREE.Vector3(0, 1, 0);
   private planeEnd = new THREE.Vector3(0, 1, 0);
 
-  // Ultra-clean instanced colorful luggage-confetti particles!
-  private particleMesh!: THREE.InstancedMesh;
-  private particles: ParticleState[] = [];
+  // Minimal clean soft-white continent dots that pop playfully in color when touched!
+  private dotMesh!: THREE.InstancedMesh;
+  private dots: DotState[] = [];
   private dummy = new THREE.Object3D();
   private tmpPos = new THREE.Vector3();
+  private baseDotColor = new THREE.Color('#f4f7f8');
+  private popColors: THREE.Color[] = [];
 
   private targetQuat = new THREE.Quaternion();
   private currentQuat = new THREE.Quaternion();
@@ -85,7 +88,7 @@ export class GlobeScene {
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
-    this.camera.position.set(0, 0.1, 7.1);
+    this.camera.position.set(0, 0.1, 7.2);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -93,23 +96,24 @@ export class GlobeScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#1b3a4b', 1.2);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#1b3a4b', 1.25);
     this.scene.add(hemi);
     const dir = new THREE.DirectionalLight('#fffbe8', 1.4);
     dir.position.set(4, 6, 7);
     this.scene.add(dir);
-    const rim = new THREE.DirectionalLight('#9ef6ff', 0.6);
+    const rim = new THREE.DirectionalLight('#9ef6ff', 0.55);
     rim.position.set(-5, -2, 3);
     this.scene.add(rim);
 
+    // Subtle soft atmospheric glow
     this.atmosphereMat = new THREE.MeshBasicMaterial({
       color: '#64f3cf',
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.2,
       side: THREE.BackSide,
     });
     const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(GLOBE_RADIUS * 1.11, 32, 32),
+      new THREE.SphereGeometry(GLOBE_RADIUS * 1.09, 32, 32),
       this.atmosphereMat,
     );
     this.scene.add(atmo);
@@ -117,10 +121,11 @@ export class GlobeScene {
     this.globePivot = new THREE.Group();
     this.scene.add(this.globePivot);
 
+    // Smooth matte minimal ocean sphere
     this.oceanMat = new THREE.MeshStandardMaterial({
       color: '#0d5e5f',
-      roughness: 0.52,
-      metalness: 0.08,
+      roughness: 0.62,
+      metalness: 0.04,
     });
     this.oceanSphere = new THREE.Mesh(
       new THREE.SphereGeometry(GLOBE_RADIUS, 48, 48),
@@ -128,94 +133,74 @@ export class GlobeScene {
     );
     this.globePivot.add(this.oceanSphere);
 
-    // Ultra-neat single-draw-call instanced luggage-particle continents!
-    this.buildLuggageParticles();
-    this.globePivot.add(this.arcGroup);
+    this.applyParticleColors(this.equippedSkinId);
+    this.buildMinimalDots();
+    this.globePivot.add(this.activeArcGroup);
 
-    // Soft distant clouds
+    // Only 5 tiny, airy floating clouds so the globe feels playful without clutter!
     const cloudMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.85,
+      roughness: 0.9,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.72,
     });
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       const cloud = new THREE.Group();
       for (let p = 0; p < 2; p++) {
-        const s = 0.068 + ((i * 17 + p * 7) % 8) * 0.009;
+        const s = 0.062 + p * 0.018;
         const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 8), cloudMat);
-        m.position.set((p - 0.5) * 0.1, p * 0.025, 0);
+        m.position.set((p - 0.5) * 0.09, p * 0.02, 0);
         cloud.add(m);
       }
-      const lat = ((i * 47) % 120) - 60;
-      const lon = ((i * 73) % 360) - 180;
-      const alt = GLOBE_RADIUS + 0.22 + (i % 3) * 0.07;
+      const lat = -42 + i * 22;
+      const lon = -140 + i * 72;
+      const alt = GLOBE_RADIUS + 0.3;
       const [cx, cy, cz] = latLonToVec3Array(lat, lon, alt);
       cloud.position.set(cx, cy, cz);
       cloud.lookAt(cx * 2, cy * 2, cz * 2);
-      cloud.userData = { lat, lon, speed: 0.75 + (i % 4) * 0.3, alt };
+      cloud.userData = { lat, lon, speed: 0.65 + (i % 3) * 0.25, alt };
       this.clouds.push(cloud);
       this.globePivot.add(cloud);
     }
 
-    // Sleek airport marker pins + neat miniature country landmarks (1 iconic landmark per country cluster!)
-    const placedLandmarkKeys = new Set<string>();
+    // All 30 unique countries: 1 airport marker + 1 tiny neat iconic 3D landmark per country!
     const upAxis = new THREE.Vector3(0, 1, 0);
-
     AIRPORTS.forEach((ap) => {
-      const [px, py, pz] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.03);
+      const [px, py, pz] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.016);
       const normal = new THREE.Vector3(px, py, pz).normalize();
-      const pinGroup = new THREE.Group();
-      pinGroup.position.set(px, py, pz);
-      pinGroup.lookAt(px * 2, py * 2, pz * 2);
 
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.011, 0.011, 0.14, 6),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }),
-      );
-      stem.rotation.x = Math.PI / 2;
-      stem.position.z = 0.07;
-      pinGroup.add(stem);
-
+      // Tiny minimal dot pin flush on the globe
       const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.068, 12, 12),
-        new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.3 }),
+        new THREE.SphereGeometry(0.048, 10, 10),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.35 }),
       );
-      head.position.z = 0.145;
-      pinGroup.add(head);
-
+      head.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.032);
       this.pinMeshes.set(ap.stage, head);
-      this.globePivot.add(pinGroup);
+      this.globePivot.add(head);
 
-      // Stand a neat tiny 3D landmark (Eiffel Tower, Pyramids, Azadi Tower, Opera House, etc.)
-      // Keep max 1 landmark per landmark+country combo so the globe stays spotless and readable!
-      const landmarkKey = `${ap.country}_${ap.landmark}`;
-      const isUniqueIconic = !placedLandmarkKeys.has(landmarkKey);
-      if (isUniqueIconic && [1, 2, 3, 7, 10, 13, 14, 18, 19, 23, 25, 28, 29].includes(ap.stage)) {
-        placedLandmarkKeys.add(landmarkKey);
-        const lmWrap = new THREE.Group();
-        lmWrap.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.015);
-        lmWrap.quaternion.setFromUnitVectors(upAxis, normal);
+      // Unique miniature 3D country landmark standing neatly upright on the surface
+      const lmWrap = new THREE.Group();
+      lmWrap.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.012);
+      lmWrap.quaternion.setFromUnitVectors(upAxis, normal);
 
-        const lm = buildLandmark(ap.landmark, ap.theme.towerTrim);
-        lm.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            child.castShadow = false;
-            child.receiveShadow = false;
-          }
-        });
-        lm.scale.setScalar(0.115);
-        lmWrap.add(lm);
-        this.landmarkGroups.set(ap.stage, lmWrap);
-        this.globePivot.add(lmWrap);
-      }
+      const lm = buildLandmark(ap.landmark, ap.theme.towerTrim);
+      lm.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.castShadow = false;
+          child.receiveShadow = false;
+        }
+      });
+      lm.scale.setScalar(0.088);
+      lmWrap.add(lm);
+      this.landmarkGroups.set(ap.stage, lmWrap);
+      this.globePivot.add(lmWrap);
     });
 
-    // Cute miniature airplane curving between airports
+    // Cute miniature airplane curving between the previous & selected country
     this.planeGroup = this.buildMiniPlane();
     this.globePivot.add(this.planeGroup);
     const startAirport = AIRPORTS[0];
-    const [sx, sy, sz] = latLonToVec3Array(startAirport.lat, startAirport.lon, GLOBE_RADIUS + 0.25);
+    const [sx, sy, sz] = latLonToVec3Array(startAirport.lat, startAirport.lon, GLOBE_RADIUS + 0.3);
     this.planeStart.set(sx, sy, sz);
     this.planeEnd.set(sx, sy, sz);
     this.planeGroup.position.set(sx, sy, sz);
@@ -241,9 +226,9 @@ export class GlobeScene {
     this.loop(this.lastTime);
   }
 
-  private buildLuggageParticles(): void {
+  private buildMinimalDots(): void {
     const golden = Math.PI * (3 - Math.sqrt(5));
-    const samples = 4600;
+    const samples = 2400; // crisp, airy spacing — much cleaner than dense 4600!
     const coords: THREE.Vector3[] = [];
 
     for (let i = 0; i < samples; i++) {
@@ -256,28 +241,23 @@ export class GlobeScene {
       coords.push(new THREE.Vector3(x, py, z).normalize());
     }
 
-    // Tiny sleek suitcase-tile geometry — looks like clean confetti dots from afar & mini luggage up close!
-    const geo = new THREE.BoxGeometry(0.056, 0.044, 0.022);
-    const mat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.42,
-      metalness: 0.08,
-    });
-    this.particleMesh = new THREE.InstancedMesh(geo, mat, coords.length);
+    const geo = new THREE.CircleGeometry(0.036, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    this.dotMesh = new THREE.InstancedMesh(geo, mat, coords.length);
 
     const lookHelper = new THREE.Object3D();
-    this.particles = coords.map((normal, idx) => {
-      const basePos = normal.clone().multiplyScalar(GLOBE_RADIUS + 0.016);
+    this.dots = coords.map((normal, idx) => {
+      const basePos = normal.clone().multiplyScalar(GLOBE_RADIUS + 0.014);
       lookHelper.position.copy(basePos);
       lookHelper.lookAt(normal.clone().multiplyScalar(5));
-      lookHelper.rotateZ(((idx * 29) % 7 - 3) * 0.15);
       const baseQuat = lookHelper.quaternion.clone();
 
       this.dummy.position.copy(basePos);
       this.dummy.quaternion.copy(baseQuat);
       this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(idx, this.dummy.matrix);
+      this.dotMesh.setMatrixAt(idx, this.dummy.matrix);
+      this.dotMesh.setColorAt(idx, this.baseDotColor);
 
       return {
         normal,
@@ -285,76 +265,60 @@ export class GlobeScene {
         baseQuat,
         pop: 0,
         vel: 0,
-        phase: idx * 0.19,
+        colorIdx: idx,
+        colored: false,
       };
     });
 
-    this.applyParticleColors(this.equippedSkinId);
-    this.particleMesh.instanceMatrix.needsUpdate = true;
-    this.globePivot.add(this.particleMesh);
+    this.dotMesh.instanceMatrix.needsUpdate = true;
+    if (this.dotMesh.instanceColor) this.dotMesh.instanceColor.needsUpdate = true;
+    this.globePivot.add(this.dotMesh);
   }
 
   public applyParticleColors(skinId: string): void {
     this.equippedSkinId = skinId;
     const skin = getSkinById(skinId);
-    const palette = skin.palettes.map((p) => new THREE.Color(p.main));
-    const white = new THREE.Color('#fffdf8');
-
-    for (let i = 0; i < this.particles.length; i++) {
-      // Blend crisp off-white (~62%) with colorful luggage-confetti accents (~38%) so the globe stays super neat!
-      const c = i % 3 === 0 ? palette[i % palette.length] : i % 7 === 0 ? palette[(i + 2) % palette.length] : white;
-      this.particleMesh.setColorAt(i, c);
-    }
-    if (this.particleMesh.instanceColor) {
-      this.particleMesh.instanceColor.needsUpdate = true;
-    }
+    this.popColors = skin.palettes.map((p) => new THREE.Color(p.main));
   }
 
-  private rebuildUnlockedArcs(unlockedStage: number): void {
-    while (this.arcGroup.children.length > 0) {
-      this.arcGroup.remove(this.arcGroup.children[0]);
+  private drawSingleFlightArc(fromAp: AirportStage, toAp: AirportStage): void {
+    while (this.activeArcGroup.children.length > 0) {
+      this.activeArcGroup.remove(this.activeArcGroup.children[0]);
     }
-    const maxCount = Math.min(unlockedStage, AIRPORTS.length);
-    if (maxCount < 2) return;
+    if (fromAp.stage === toAp.stage) return;
 
-    const lineMat = new THREE.LineBasicMaterial({
+    const [ax, ay, az] = latLonToVec3Array(fromAp.lat, fromAp.lon, GLOBE_RADIUS + 0.04);
+    const [bx, by, bz] = latLonToVec3Array(toAp.lat, toAp.lon, GLOBE_RADIUS + 0.04);
+    const vA = new THREE.Vector3(ax, ay, az);
+    const vB = new THREE.Vector3(bx, by, bz);
+    const mid = vA.clone().add(vB).multiplyScalar(0.5);
+    const dist = vA.distanceTo(vB);
+    mid.normalize().multiplyScalar(GLOBE_RADIUS + 0.14 + Math.min(0.42, dist * 0.15));
+    const curve = new THREE.QuadraticBezierCurve3(vA, mid, vB);
+    const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+    const mat = new THREE.LineBasicMaterial({
       color: '#ffcf2e',
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.78,
     });
-
-    for (let i = 0; i < maxCount - 1; i++) {
-      const a = AIRPORTS[i];
-      const b = AIRPORTS[i + 1];
-      const [ax, ay, az] = latLonToVec3Array(a.lat, a.lon, GLOBE_RADIUS + 0.05);
-      const [bx, by, bz] = latLonToVec3Array(b.lat, b.lon, GLOBE_RADIUS + 0.05);
-      const vA = new THREE.Vector3(ax, ay, az);
-      const vB = new THREE.Vector3(bx, by, bz);
-      const mid = vA.clone().add(vB).multiplyScalar(0.5);
-      const dist = vA.distanceTo(vB);
-      mid.normalize().multiplyScalar(GLOBE_RADIUS + 0.14 + Math.min(0.45, dist * 0.14));
-      const curve = new THREE.QuadraticBezierCurve3(vA, mid, vB);
-      const pts = curve.getPoints(18);
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      this.arcGroup.add(new THREE.Line(geo, lineMat));
-    }
+    this.activeArcGroup.add(new THREE.Line(geo, mat));
   }
 
   private buildMiniPlane(): THREE.Group {
     const g = new THREE.Group();
     const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
     const red = new THREE.MeshStandardMaterial({ color: '#ef2c56', roughness: 0.3 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.2, 6, 10), white);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.18, 6, 10), white);
     body.rotation.x = Math.PI / 2;
     g.add(body);
-    const wings = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.022, 0.08), white);
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.022, 0.075), white);
     wings.position.z = 0.02;
     g.add(wings);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.055), red);
-    tail.position.z = -0.1;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.02, 0.05), red);
+    tail.position.z = -0.095;
     g.add(tail);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.095, 0.06), red);
-    fin.position.set(0, 0.05, -0.1);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.09, 0.055), red);
+    fin.position.set(0, 0.045, -0.095);
     g.add(fin);
     return g;
   }
@@ -366,15 +330,10 @@ export class GlobeScene {
     animatePlane = true,
   ): void {
     const prevAirport = AIRPORTS[Math.max(0, this.selectedStage - 1)];
-    const unlockChanged = unlockedStage !== this.unlockedStage;
     this.selectedStage = stage;
     this.unlockedStage = unlockedStage;
     this.stageRecords = stageRecords;
     const ap: AirportStage = AIRPORTS[Math.max(0, stage - 1)];
-
-    if (unlockChanged || this.arcGroup.children.length === 0) {
-      this.rebuildUnlockedArcs(unlockedStage);
-    }
 
     this.userDragOffsetLat = 0;
     this.userDragOffsetLon = 0;
@@ -382,44 +341,49 @@ export class GlobeScene {
     this.colorTargetOcean.set(ap.theme.ocean);
     this.colorTargetAtmo.set(ap.theme.bgTop);
 
-    const [sx, sy, sz] = latLonToVec3Array(prevAirport.lat, prevAirport.lon, GLOBE_RADIUS + 0.26);
-    const [ex, ey, ez] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.26);
+    this.drawSingleFlightArc(prevAirport, ap);
+
+    const [sx, sy, sz] = latLonToVec3Array(prevAirport.lat, prevAirport.lon, GLOBE_RADIUS + 0.3);
+    const [ex, ey, ez] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.3);
     this.planeStart.set(sx, sy, sz);
     this.planeEnd.set(ex, ey, ez);
     this.planeArcT = animatePlane && prevAirport.stage !== ap.stage ? 0 : 1;
 
     AIRPORTS.forEach((item) => {
       const head = this.pinMeshes.get(item.stage);
-      if (!head) return;
-      const mat = head.material as THREE.MeshStandardMaterial;
       const isLocked = item.stage > unlockedStage;
       const isSelected = item.stage === stage;
-      if (isSelected) {
-        mat.color.set('#ffcf2e');
-        mat.emissive.set('#f59e0b');
-        mat.emissiveIntensity = 0.7;
-        head.scale.setScalar(1.55);
-      } else if (isLocked) {
-        mat.color.set('#7a7d99');
-        mat.emissive.set('#000000');
-        mat.emissiveIntensity = 0;
-        head.scale.setScalar(0.76);
-      } else {
-        mat.color.set('#2ee6b8');
-        mat.emissive.set('#0f766e');
-        mat.emissiveIntensity = 0.35;
-        head.scale.setScalar(1.08);
+
+      if (head) {
+        const mat = head.material as THREE.MeshStandardMaterial;
+        if (isSelected) {
+          mat.color.set('#ffcf2e');
+          mat.emissive.set('#f59e0b');
+          mat.emissiveIntensity = 0.7;
+          head.scale.setScalar(1.45);
+        } else if (isLocked) {
+          mat.color.set('#94a3b8');
+          mat.emissive.set('#000000');
+          mat.emissiveIntensity = 0;
+          head.scale.setScalar(0.65);
+        } else {
+          mat.color.set('#2ee6b8');
+          mat.emissive.set('#0f766e');
+          mat.emissiveIntensity = 0.3;
+          head.scale.setScalar(0.95);
+        }
       }
 
+      // Highlight the selected country's landmark boldly; keep others neat & subtle!
       const lm = this.landmarkGroups.get(item.stage);
       if (lm) {
-        lm.scale.setScalar(isSelected ? 1.48 : isLocked ? 0.84 : 1.05);
+        lm.scale.setScalar(isSelected ? 1.55 : isLocked ? 0.62 : 0.92);
       }
     });
   }
 
   public zoomBy(delta: number): void {
-    this.targetZoom = Math.max(4.35, Math.min(9.5, this.targetZoom + delta));
+    this.targetZoom = Math.max(4.0, Math.min(9.5, this.targetZoom + delta));
   }
 
   public resetZoom(): void {
@@ -442,7 +406,7 @@ export class GlobeScene {
     this.targetQuat.multiplyQuaternions(qPitch, qYaw);
   }
 
-  private rippleParticlesAt(clientX: number, clientY: number, strength = 2.0): void {
+  private rippleDotsAt(clientX: number, clientY: number, strength = 2.0): void {
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -456,17 +420,22 @@ export class GlobeScene {
     this.localHit.copy(hits[0].point).applyMatrix4(this.invGlobeMat).normalize();
 
     let hitAny = false;
-    for (let i = 0; i < this.particles.length; i++) {
-      const p = this.particles[i];
+    for (let i = 0; i < this.dots.length; i++) {
+      const p = this.dots[i];
       const dot = p.normal.dot(this.localHit);
-      if (dot > 0.9) {
-        const falloff = (dot - 0.9) / 0.1;
-        p.vel += strength * (0.35 + falloff * 0.95);
+      if (dot > 0.91) {
+        const falloff = (dot - 0.91) / 0.09;
+        p.vel += strength * (0.4 + falloff * 0.95);
+        if (!p.colored && this.popColors.length > 0) {
+          p.colored = true;
+          this.dotMesh.setColorAt(i, this.popColors[p.colorIdx % this.popColors.length]);
+          if (this.dotMesh.instanceColor) this.dotMesh.instanceColor.needsUpdate = true;
+        }
         hitAny = true;
       }
     }
 
-    if (hitAny && this.isDragging && performance.now() - this.lastPopSound > 240) {
+    if (hitAny && this.isDragging && performance.now() - this.lastPopSound > 260) {
       this.lastPopSound = performance.now();
       audio.playGlobeTick();
     }
@@ -483,7 +452,7 @@ export class GlobeScene {
     this.isDragging = true;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.rippleParticlesAt(e.clientX, e.clientY, 2.5);
+    this.rippleDotsAt(e.clientX, e.clientY, 2.4);
   };
 
   private onPointerMove = (e: PointerEvent) => {
@@ -499,7 +468,7 @@ export class GlobeScene {
         return;
       }
     }
-    this.rippleParticlesAt(e.clientX, e.clientY, this.isDragging ? 2.2 : 1.3);
+    this.rippleDotsAt(e.clientX, e.clientY, this.isDragging ? 2.2 : 1.35);
   };
 
   private onWindowPointerMove = (e: PointerEvent) => {
@@ -558,30 +527,47 @@ export class GlobeScene {
     this.oceanMat.color.lerp(this.colorTargetOcean, 1 - Math.exp(-dt * 4.5));
     this.atmosphereMat.color.lerp(this.colorTargetAtmo, 1 - Math.exp(-dt * 4.5));
 
-    // Only update instanced matrix when particles are moving (saves CPU!)
+    // When zoomed in, gently reveal surrounding country landmarks neatly!
+    const zoomFactor = Math.max(0, Math.min(1, (this.baseZoom - this.currentZoom) / 3.4));
+    this.landmarkGroups.forEach((lm, stageNum) => {
+      const isSelected = stageNum === this.selectedStage;
+      const isLocked = stageNum > this.unlockedStage;
+      const base = isSelected ? 1.55 : isLocked ? 0.42 + zoomFactor * 0.48 : 0.72 + zoomFactor * 0.36;
+      const s = lm.scale.x + (base - lm.scale.x) * (1 - Math.exp(-dt * 7.5));
+      lm.scale.setScalar(s);
+    });
+
+    // Spring-ripple touched dots & gracefully fade them back to clean minimal white when settled!
     let dirty = false;
-    const stiffness = 96;
+    let colorDirty = false;
+    const stiffness = 92;
     const damping = 10.5;
-    for (let i = 0; i < this.particles.length; i++) {
-      const p = this.particles[i];
-      if (Math.abs(p.pop) < 0.0008 && Math.abs(p.vel) < 0.002) continue;
+    for (let i = 0; i < this.dots.length; i++) {
+      const p = this.dots[i];
+      if (Math.abs(p.pop) < 0.0008 && Math.abs(p.vel) < 0.002) {
+        if (p.colored) {
+          p.colored = false;
+          this.dotMesh.setColorAt(i, this.baseDotColor);
+          colorDirty = true;
+        }
+        continue;
+      }
       dirty = true;
       const accel = -stiffness * p.pop - damping * p.vel;
       p.vel += accel * dt;
       p.pop += p.vel * dt;
-      if (p.pop > 0.2) p.pop = 0.2;
+      if (p.pop > 0.18) p.pop = 0.18;
       if (p.pop < -0.02) p.pop = -0.02;
 
-      this.tmpPos.copy(p.normal).multiplyScalar(GLOBE_RADIUS + 0.016 + Math.max(0, p.pop));
+      this.tmpPos.copy(p.normal).multiplyScalar(GLOBE_RADIUS + 0.014 + Math.max(0, p.pop));
       this.dummy.position.copy(this.tmpPos);
       this.dummy.quaternion.copy(p.baseQuat);
-      this.dummy.scale.setScalar(1 + Math.max(0, p.pop) * 3.4);
+      this.dummy.scale.setScalar(1 + Math.max(0, p.pop) * 3.8);
       this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
+      this.dotMesh.setMatrixAt(i, this.dummy.matrix);
     }
-    if (dirty) {
-      this.particleMesh.instanceMatrix.needsUpdate = true;
-    }
+    if (dirty) this.dotMesh.instanceMatrix.needsUpdate = true;
+    if (colorDirty && this.dotMesh.instanceColor) this.dotMesh.instanceColor.needsUpdate = true;
 
     for (const c of this.clouds) {
       c.userData.lon += dt * c.userData.speed;
@@ -596,11 +582,11 @@ export class GlobeScene {
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       const p = new THREE.Vector3().copy(this.planeStart).lerp(this.planeEnd, ease);
       const lift = Math.sin(ease * Math.PI) * 0.56;
-      p.normalize().multiplyScalar(GLOBE_RADIUS + 0.26 + lift);
+      p.normalize().multiplyScalar(GLOBE_RADIUS + 0.3 + lift);
       this.planeGroup.position.copy(p);
       const nextT = Math.min(1, ease + 0.05);
       const nextP = new THREE.Vector3().copy(this.planeStart).lerp(this.planeEnd, nextT);
-      nextP.normalize().multiplyScalar(GLOBE_RADIUS + 0.26 + Math.sin(nextT * Math.PI) * 0.56);
+      nextP.normalize().multiplyScalar(GLOBE_RADIUS + 0.3 + Math.sin(nextT * Math.PI) * 0.56);
       if (nextP.distanceToSquared(p) > 0.0001) {
         this.planeGroup.lookAt(nextP);
       }
@@ -609,13 +595,13 @@ export class GlobeScene {
       const [ex, ey, ez] = latLonToVec3Array(
         ap.lat + Math.sin(this.elapsed * 1.8) * 1.2,
         ap.lon + Math.cos(this.elapsed * 1.8) * 1.4,
-        GLOBE_RADIUS + 0.34 + Math.sin(this.elapsed * 3.0) * 0.04,
+        GLOBE_RADIUS + 0.42 + Math.sin(this.elapsed * 3.0) * 0.04,
       );
       this.planeGroup.position.set(ex, ey, ez);
       const [nx, ny, nz] = latLonToVec3Array(
         ap.lat + Math.sin(this.elapsed * 1.8 + 0.15) * 1.2,
         ap.lon + Math.cos(this.elapsed * 1.8 + 0.15) * 1.4,
-        GLOBE_RADIUS + 0.34,
+        GLOBE_RADIUS + 0.42,
       );
       this.planeGroup.lookAt(nx, ny, nz);
     }
@@ -633,6 +619,7 @@ export class GlobeScene {
     const camPos = this.camera.position;
     const globeCenter = new THREE.Vector3(0, 0, 0);
     const candidates: Array<ProjectedGlobePin & { dot: number }> = [];
+    const zoomedIn = this.currentZoom < this.baseZoom - 1.2;
 
     for (const ap of AIRPORTS) {
       const head = this.pinMeshes.get(ap.stage);
@@ -645,7 +632,7 @@ export class GlobeScene {
       const sx = (proj.x * 0.5 + 0.5) * w;
       const sy = (-proj.y * 0.5 + 0.5) * h;
       const isSelected = ap.stage === this.selectedStage;
-      const inBounds = sx >= 56 && sx <= w - 56 && sy >= 115 && sy <= h - 295;
+      const inBounds = sx >= 58 && sx <= w - 58 && sy >= 120 && sy <= h - 300;
 
       candidates.push({
         stage: ap.stage,
@@ -655,26 +642,27 @@ export class GlobeScene {
         x: sx,
         y: sy,
         dot,
-        visible: (isSelected && dot > 0.12 && proj.z < 1) || (dot > 0.42 && proj.z < 1 && inBounds),
+        visible: (isSelected && dot > 0.12 && proj.z < 1) || (zoomedIn && dot > 0.52 && proj.z < 1 && inBounds),
         locked: ap.stage > this.unlockedStage,
         selected: isSelected,
         stars: this.stageRecords[ap.id]?.stars ?? 0,
       });
     }
 
-    // Keep globe crisp with max 7 non-overlapping labels (selected always wins!)
+    // Minimal & spotless: ONLY selected pill at default zoom; up to 2 far-apart neighbors when zoomed in!
     candidates.sort((a, b) => (a.selected ? -1 : b.selected ? 1 : b.dot - a.dot));
     const placed: Array<{ x: number; y: number }> = [];
     let count = 0;
+    const maxLabels = zoomedIn ? 3 : 1;
     const pins: ProjectedGlobePin[] = [];
 
     for (const c of candidates) {
-      if (!c.visible || (!c.selected && count >= 6)) {
+      if (!c.visible || (!c.selected && count >= maxLabels)) {
         pins.push({ ...c, visible: false });
         continue;
       }
       const overlaps = placed.some(
-        (p) => Math.abs(p.x - c.x) < 86 && Math.abs(p.y - c.y) < 34,
+        (p) => Math.abs(p.x - c.x) < 104 && Math.abs(p.y - c.y) < 42,
       );
       if (!c.selected && overlaps) {
         pins.push({ ...c, visible: false });

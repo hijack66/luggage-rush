@@ -23,7 +23,7 @@ export const LUGGAGE_SKINS: LuggageSkin[] = [
     tagline: 'All 84 items from Sheets 1 & 3',
     cost: 0,
     preview: ['#8b46f5', '#3b7cff', '#ff7f1f'],
-    previewSprite: './sprites/s1_0.webp',
+    previewSprite: './sprites/s1_0.png',
     palettes: [
       { main: '#3b7cff', rib: '#1e50c9', accent: '#ff6d1f', handle: '#2f2559', spec: '#8dc0ff' },
       { main: '#8b46f5', rib: '#5e23ba', accent: '#ffcf2e', handle: '#5929b8', spec: '#c99eff' },
@@ -38,7 +38,7 @@ export const LUGGAGE_SKINS: LuggageSkin[] = [
     tagline: 'Navy, sky & aqua collection',
     cost: 250,
     preview: ['#1e3a8a', '#0ea5e9', '#14b8a6'],
-    previewSprite: './sprites/s2_1.webp',
+    previewSprite: './sprites/s2_1.png',
     palettes: [
       { main: '#1e3a8a', rib: '#172554', accent: '#f59e0b', handle: '#0f172a', spec: '#60a5fa' },
       { main: '#0ea5e9', rib: '#0284c7', accent: '#f59e0b', handle: '#0c4a6e', spec: '#7dd3fc' },
@@ -51,7 +51,7 @@ export const LUGGAGE_SKINS: LuggageSkin[] = [
     tagline: 'Cream, rust, olive & leather',
     cost: 400,
     preview: ['#f3e2c7', '#c85a2b', '#6d7545'],
-    previewSprite: './sprites/s2_7.webp',
+    previewSprite: './sprites/s2_7.png',
     palettes: [
       { main: '#f3e2c7', rib: '#d1b58e', accent: '#6e472b', handle: '#4a2e1a', spec: '#fff8ec' },
       { main: '#c85a2b', rib: '#943c18', accent: '#e0b068', handle: '#59230e', spec: '#eb966f' },
@@ -64,7 +64,7 @@ export const LUGGAGE_SKINS: LuggageSkin[] = [
     tagline: 'Mint, pink, lavender & lemon',
     cost: 550,
     preview: ['#7ee0d2', '#ff8fb8', '#b89af5'],
-    previewSprite: './sprites/s2_33.webp',
+    previewSprite: './sprites/s2_33.png',
     palettes: [
       { main: '#7ee0d2', rib: '#4eb8a9', accent: '#ff8fb8', handle: '#346962', spec: '#c4f7ef' },
       { main: '#ff8fb8', rib: '#d95d8b', accent: '#ffe169', handle: '#6e2d46', spec: '#ffcce0' },
@@ -77,7 +77,7 @@ export const LUGGAGE_SKINS: LuggageSkin[] = [
     tagline: 'Charcoal, slate, olive & black-red',
     cost: 700,
     preview: ['#30303a', '#7c8499', '#ef2c56'],
-    previewSprite: './sprites/s2_49.webp',
+    previewSprite: './sprites/s2_49.png',
     palettes: [
       { main: '#30303a', rib: '#1d1d24', accent: '#ef2c56', handle: '#141418', spec: '#616175' },
       { main: '#7c8499', rib: '#535969', accent: '#30303a', handle: '#262933', spec: '#b1b8cc' },

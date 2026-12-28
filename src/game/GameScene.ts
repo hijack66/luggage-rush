@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AIRPORTS } from './airports';
 import { audio } from './audio';
 import { buildLandmark } from './landmarks';
-import { buildSpriteBag, type SpriteBagHandle } from './spriteBagBuilder';
+import { buildAirportProp, buildSpriteBag, type SpriteBagHandle } from './spriteBagBuilder';
 import { pickSpriteForStage } from './spriteCatalog';
 import type {
   AirportStage,
@@ -158,6 +158,7 @@ export class GameScene {
 
   private worldRoot = new THREE.Group();
   private beltsGroup = new THREE.Group();
+  private propsGroup = new THREE.Group();
   private bagsGroup = new THREE.Group();
   private fxGroup = new THREE.Group();
 
@@ -274,6 +275,7 @@ export class GameScene {
 
     this.scene.add(this.worldRoot);
     this.worldRoot.add(this.beltsGroup);
+    this.worldRoot.add(this.propsGroup);
     this.worldRoot.add(this.bagsGroup);
     this.worldRoot.add(this.fxGroup);
 
@@ -322,68 +324,141 @@ export class GameScene {
     mainBelt.receiveShadow = true;
     this.worldRoot.add(mainBelt);
 
-    // Gold/cream belt side rails
-    const railMat = new THREE.MeshStandardMaterial({ color: '#f7f3e8', roughness: 0.45 });
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: '#f5a623',
-      roughness: 0.35,
-      metalness: 0.25,
+    // Brushed steel side railings along central conveyor
+    const steelWallMat = new THREE.MeshStandardMaterial({
+      color: '#b8c4d4',
+      roughness: 0.28,
+      metalness: 0.72,
+    });
+    const steelTubeMat = new THREE.MeshStandardMaterial({
+      color: '#eef3f9',
+      roughness: 0.16,
+      metalness: 0.88,
       emissive: '#000000',
       emissiveIntensity: 0,
     });
-    this.mainRailGoldMat = trimMat;
-    [-1.28, 1.28].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 14), railMat);
-      rail.position.set(rx, 0.24, -1.2);
-      rail.castShadow = true;
-      rail.receiveShadow = true;
-      this.worldRoot.add(rail);
-      const gold = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 14), trimMat);
-      gold.position.set(rx, 0.25, -1.2);
-      this.worldRoot.add(gold);
+    const stanchionMat = new THREE.MeshStandardMaterial({
+      color: '#3b4658',
+      roughness: 0.36,
+      metalness: 0.65,
+    });
+    this.mainRailGoldMat = steelTubeMat;
+
+    [-1.26, 1.26].forEach((rx) => {
+      // Lower brushed steel guard channel
+      const steelWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 14.2), steelWallMat);
+      steelWall.position.set(rx, 0.22, -1.2);
+      steelWall.castShadow = true;
+      steelWall.receiveShadow = true;
+      this.worldRoot.add(steelWall);
+
+      // Gleaming tubular chrome handrail on top
+      const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 14.3, 14), steelTubeMat);
+      topTube.rotation.x = Math.PI / 2;
+      topTube.position.set(rx, 0.56, -1.2);
+      topTube.castShadow = true;
+      this.worldRoot.add(topTube);
+
+      // Dark gunmetal rail brackets/stanchions
+      for (let pz = -4.2; pz <= 5.4; pz += 2.4) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), stanchionMat);
+        post.position.set(rx, 0.44, pz);
+        post.castShadow = true;
+        this.worldRoot.add(post);
+      }
     });
 
-    // Top emitter tunnel building with spinning roof fan & swinging flaps
+    // Subtle painted airport apron safety stripes flanking the conveyor
+    const stripeMat = new THREE.MeshBasicMaterial({
+      color: '#facc15',
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    });
+    [-1.78, 1.78].forEach((sx) => {
+      for (let sz = -2.7; sz <= 5.4; sz += 1.35) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.72), stripeMat);
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(sx, 0.015, sz);
+        this.worldRoot.add(dash);
+      }
+    });
+
+    // Subtle terminal floor service pad beneath the emitter
+    const emitterPad = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 3.0),
+      new THREE.MeshBasicMaterial({
+        color: '#1e293b',
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      }),
+    );
+    emitterPad.rotation.x = -Math.PI / 2;
+    emitterPad.position.set(0, 0.012, -4.45);
+    this.worldRoot.add(emitterPad);
+
+    // Tall emitter tunnel building with brushed steel trim, spinning roof fan & tall curtain
     const emitter = new THREE.Group();
     emitter.position.set(0, 0, -4.65);
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 1.9, 2.3),
-      new THREE.MeshStandardMaterial({ color: '#f4f1df', roughness: 0.42 }),
+      new THREE.BoxGeometry(3.45, 2.78, 2.3),
+      new THREE.MeshStandardMaterial({ color: '#f3f5f8', roughness: 0.42 }),
     );
-    body.position.y = 0.95;
+    body.position.y = 1.39;
     body.castShadow = true;
     body.receiveShadow = true;
     emitter.add(body);
 
-    const roofTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(3.52, 0.22, 2.42),
-      new THREE.MeshStandardMaterial({ color: '#e5a92c', roughness: 0.35 }),
+    // Base skirt trim + brushed steel roof cornice
+    const baseTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(3.56, 0.24, 2.42),
+      steelWallMat,
     );
-    roofTrim.position.y = 0.22;
+    baseTrim.position.y = 0.12;
+    emitter.add(baseTrim);
+
+    const roofTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(3.58, 0.2, 2.44),
+      steelWallMat,
+    );
+    roofTrim.position.y = 2.68;
+    roofTrim.castShadow = true;
     emitter.add(roofTrim);
 
+    // Subtle dark brushed-steel portal frame around the taller mouth opening
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.14, 0.18), stanchionMat);
+    frameTop.position.set(0, 2.34, 1.16);
+    emitter.add(frameTop);
+    [-1.3, 1.3].forEach((fx) => {
+      const frameSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.26, 0.18), stanchionMat);
+      frameSide.position.set(fx, 1.15, 1.16);
+      emitter.add(frameSide);
+    });
+
+    // Tall dark tunnel mouth (height 2.16 -> ample headroom for all luggage sprites!)
     const mouth = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 1.2, 0.2),
-      new THREE.MeshStandardMaterial({ color: '#1b1d2e', roughness: 0.85 }),
+      new THREE.BoxGeometry(2.46, 2.16, 0.2),
+      new THREE.MeshStandardMaterial({ color: '#141726', roughness: 0.88 }),
     );
-    mouth.position.set(0, 0.72, 1.1);
+    mouth.position.set(0, 1.16, 1.1);
     emitter.add(mouth);
 
-    // Top mounting bar for the overlapping vinyl strip curtain
+    // Top brushed-steel mounting bar for the tall overlapping vinyl strip curtain
     const mountBar = new THREE.Mesh(
-      new THREE.BoxGeometry(2.55, 0.14, 0.16),
-      new THREE.MeshStandardMaterial({ color: '#2b243d', roughness: 0.55 }),
+      new THREE.BoxGeometry(2.6, 0.16, 0.18),
+      steelWallMat,
     );
-    mountBar.position.set(0, 1.38, 1.24);
+    mountBar.position.set(0, 2.24, 1.24);
     emitter.add(mountBar);
 
-    // 7 overlapping top-hinged flexible rubber strips (realistic contact swing + flutter!)
+    // 7 tall overlapping top-hinged flexible rubber strips (hangs y=2.24 -> y=0.28!)
     const stripCount = 7;
     const stripSpan = 2.18;
     for (let i = 0; i < stripCount; i++) {
       const stripX = -stripSpan / 2 + (i / (stripCount - 1)) * stripSpan;
       const pivot = new THREE.Group();
-      pivot.position.set(stripX, 1.38, 1.24);
+      pivot.position.set(stripX, 2.24, 1.24);
 
       const mat = new THREE.MeshStandardMaterial({
         color: i % 2 === 0 ? '#f0ae24' : '#e09d18',
@@ -392,8 +467,8 @@ export class GameScene {
         transparent: true,
         opacity: 0.9,
       });
-      const stripMesh = new THREE.Mesh(new THREE.BoxGeometry(0.37, 1.08, 0.042), mat);
-      stripMesh.position.y = -0.54; // hangs straight down from hinge
+      const stripMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.96, 0.044), mat);
+      stripMesh.position.y = -0.98; // hangs straight down from hinge
       stripMesh.castShadow = true;
       stripMesh.receiveShadow = true;
       pivot.add(stripMesh);
@@ -413,20 +488,20 @@ export class GameScene {
       new THREE.BoxGeometry(0.95, 0.08, 0.56),
       new THREE.MeshStandardMaterial({ color: '#242236', roughness: 0.3 }),
     );
-    screen.position.set(-0.75, 1.92, 0.45);
+    screen.position.set(-0.75, 2.8, 0.45);
     emitter.add(screen);
 
     // Vent slats
     const ventMat = new THREE.MeshStandardMaterial({ color: '#243041', roughness: 0.6 });
     for (let v = 0; v < 4; v++) {
       const slat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.08), ventMat);
-      slat.position.set(0.75, 1.92, -0.55 + v * 0.22);
+      slat.position.set(0.75, 2.8, -0.55 + v * 0.22);
       emitter.add(slat);
     }
 
     // Spinning roof fan
     this.emitterFan = new THREE.Group();
-    this.emitterFan.position.set(-0.85, 1.95, -0.45);
+    this.emitterFan.position.set(-0.85, 2.83, -0.45);
     const hub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12),
       new THREE.MeshStandardMaterial({ color: '#262335', roughness: 0.4 }),
@@ -441,10 +516,10 @@ export class GameScene {
     emitter.add(this.emitterFan);
     this.worldRoot.add(emitter);
 
-    // Bottom drop / contraband reject chute
+    // Bottom drop / contraband reject chute with steel surround
     const chuteFrame = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 0.45, 1.7),
-      new THREE.MeshStandardMaterial({ color: '#f4f1df', roughness: 0.45 }),
+      steelWallMat,
     );
     chuteFrame.position.set(0, 0.2, 6.7);
     chuteFrame.receiveShadow = true;
@@ -455,65 +530,6 @@ export class GameScene {
     );
     chuteHole.position.set(0, 0.22, 6.72);
     this.worldRoot.add(chuteHole);
-
-    // Charming potted toy trees matching the video
-    const addTree = (x: number, z: number, s = 1) => {
-      const t = new THREE.Group();
-      const pot = new THREE.Mesh(
-        new THREE.BoxGeometry(0.68, 0.46, 0.68),
-        new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: 0.6 }),
-      );
-      pot.position.y = 0.23;
-      pot.castShadow = true;
-      t.add(pot);
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.1, 0.14, 0.7, 8),
-        new THREE.MeshStandardMaterial({ color: '#8d5b3e', roughness: 0.7 }),
-      );
-      trunk.position.y = 0.72;
-      trunk.castShadow = true;
-      t.add(trunk);
-      const foliage = new THREE.Mesh(
-        new THREE.SphereGeometry(0.58, 12, 10),
-        new THREE.MeshStandardMaterial({ color: '#47db69', roughness: 0.5 }),
-      );
-      foliage.position.y = 1.25;
-      foliage.castShadow = true;
-      t.add(foliage);
-      t.scale.setScalar(s);
-      t.position.set(x, 0, z);
-      this.worldRoot.add(t);
-    };
-    addTree(-4.2, -3.5, 0.92);
-    addTree(-3.0, -3.15, 0.72);
-    addTree(4.3, 4.9, 0.95);
-    addTree(-4.2, 5.1, 0.85);
-
-    // Cute stacked cargo pallet prop bottom-left
-    const pallet = new THREE.Group();
-    pallet.position.set(-4.35, 0, 4.2);
-    const wood = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.18, 1.8),
-      new THREE.MeshStandardMaterial({ color: '#e5b84b', roughness: 0.75 }),
-    );
-    wood.position.y = 0.09;
-    wood.castShadow = true;
-    pallet.add(wood);
-    [
-      { x: -0.32, z: -0.35, c: '#ef476f' },
-      { x: 0.32, z: -0.3, c: '#3b82f6' },
-      { x: 0, z: 0.42, c: '#22c55e' },
-    ].forEach((b) => {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.48, 0.72),
-        new THREE.MeshStandardMaterial({ color: b.c, roughness: 0.45 }),
-      );
-      box.position.set(b.x, 0.4, b.z);
-      box.castShadow = true;
-      pallet.add(box);
-    });
-    pallet.rotation.y = 0.25;
-    this.worldRoot.add(pallet);
 
     // Active target highlight ring gliding under the next bag to sort
     this.activeRing = new THREE.Mesh(
@@ -592,6 +608,7 @@ export class GameScene {
     this.worldRoot.add(this.landmarkObj);
 
     this.rebuildSideBelts(stage.belts);
+    this.rebuildAirportProps(stage);
 
     // Reset simulation counters
     this.score = 0;
@@ -616,6 +633,49 @@ export class GameScene {
     this.emitHud();
   }
 
+  private rebuildAirportProps(stage: AirportStage): void {
+    while (this.propsGroup.children.length > 0) {
+      this.propsGroup.remove(this.propsGroup.children[0]);
+    }
+
+    const s = Math.max(0, stage.stage - 1);
+    const maxRow = Math.max(0, ...stage.belts.map((d) => d.row));
+
+    const place = (propId: string, x: number, z: number, maxWorld: number) => {
+      const prop = buildAirportProp(propId, maxWorld);
+      prop.position.set(x, 0, z);
+      this.propsGroup.add(prop);
+    };
+
+    // Rotated pools of verified airport ground props (no circular belt prop_0!)
+    const securityTopLeft = ['prop_2', 'prop_1', 'prop_16', 'prop_8']; // X-ray, detector, scale, departures
+    const rampBottomLeft = ['prop_4', 'prop_12', 'prop_11', 'prop_13', 'prop_17', 'prop_19']; // carts, tug, stairs, belt loader, cargo
+    const terminalBottomRight = ['prop_5', 'prop_7', 'prop_9', 'prop_6', 'prop_15', 'prop_20']; // check-in, bench, sign, stanchions, scrubber, cones
+    const flankLeft = ['prop_3', 'prop_6', 'prop_10', 'prop_9', 'prop_16'];
+    const flankRight = ['prop_8', 'prop_14', 'prop_10', 'prop_5', 'prop_7'];
+
+    // Always visible on portrait mobile beside emitter & drop chute:
+    place(securityTopLeft[s % securityTopLeft.length], -3.05, -4.05, 2.05);
+    place(rampBottomLeft[s % rampBottomLeft.length], -3.0, 5.75, 2.2);
+    place(terminalBottomRight[s % terminalBottomRight.length], 3.05, 5.75, 2.15);
+
+    // Extra side apron props when belt layout leaves open flanks (no overlap!)
+    if (maxRow === 0) {
+      // 2-belt stages (row Z = 1.1) have generous open space top & bottom flanks!
+      place(flankLeft[s % flankLeft.length], -3.15, -1.75, 1.85);
+      place(flankRight[s % flankRight.length], 3.15, -1.75, 1.9);
+      place('prop_10', -2.85, 3.55, 1.45);
+      place(terminalBottomRight[(s + 2) % terminalBottomRight.length], 3.1, 3.65, 1.75);
+    } else if (maxRow === 1) {
+      // 4-belt stages (row Zs = [0.1, 3.05]) have clean space above row 0
+      place(flankLeft[(s + 1) % flankLeft.length], -3.25, -2.05, 1.65);
+      place(flankRight[(s + 2) % flankRight.length], 3.25, -2.05, 1.65);
+    } else {
+      // 6-belt stages (row Zs = [-0.95, 1.55, 4.05]): keep small accent clear of landmark & belts
+      place('prop_10', -4.55, -3.5, 1.4);
+    }
+  }
+
   private rebuildSideBelts(defs: DestinationBelt[]): void {
     while (this.beltsGroup.children.length > 0) {
       this.beltsGroup.remove(this.beltsGroup.children[0]);
@@ -630,6 +690,22 @@ export class GameScene {
         : maxRow === 1
           ? [0.1, 3.05]
           : [-0.95, 1.55, 4.05];
+
+    const steelWallMat = new THREE.MeshStandardMaterial({
+      color: '#b8c4d4',
+      roughness: 0.28,
+      metalness: 0.72,
+    });
+    const steelTubeMat = new THREE.MeshStandardMaterial({
+      color: '#eef3f9',
+      roughness: 0.16,
+      metalness: 0.88,
+    });
+    const stanchionMat = new THREE.MeshStandardMaterial({
+      color: '#3b4658',
+      roughness: 0.36,
+      metalness: 0.65,
+    });
 
     defs.forEach((def) => {
       const z = rowZs[def.row] ?? 1.0;
@@ -646,13 +722,25 @@ export class GameScene {
       beltMesh.userData = { beltId: def.id };
       this.beltsGroup.add(beltMesh);
 
-      // Side belt frame rails
-      const railMat = new THREE.MeshStandardMaterial({ color: '#f7f3e8', roughness: 0.42 });
-      [-0.86, 0.86].forEach((rz) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.42, 0.2), railMat);
-        rail.position.set(xDir * 4.05, 0.21, z + rz);
+      // Brushed steel side belt railings + tubular chrome top rails + brackets
+      [-0.85, 0.85].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.34, 0.15), steelWallMat);
+        rail.position.set(xDir * 4.05, 0.2, z + rz);
         rail.castShadow = true;
+        rail.receiveShadow = true;
         this.beltsGroup.add(rail);
+
+        const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 5.95, 12), steelTubeMat);
+        topTube.rotation.z = Math.PI / 2;
+        topTube.position.set(xDir * 4.05, 0.49, z + rz);
+        topTube.castShadow = true;
+        this.beltsGroup.add(topTube);
+
+        [-2.4, -0.6, 1.2, 2.5].forEach((px) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.12), stanchionMat);
+          post.position.set(xDir * 4.05 + px, 0.38, z + rz);
+          this.beltsGroup.add(post);
+        });
       });
 
       // Arch gantry pillar holding the projected city+flag sign
@@ -666,10 +754,13 @@ export class GameScene {
       const legB = legF.clone();
       legB.position.z = -0.92;
       gantry.add(legB);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 2.1), railMat);
-      bar.position.set(0, 1.46, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 2.12), steelWallMat);
+      bar.position.set(0, 1.45, 0);
       bar.castShadow = true;
       gantry.add(bar);
+      const barCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 2.14), steelTubeMat);
+      barCap.position.set(0, 1.58, 0);
+      gantry.add(barCap);
       this.beltsGroup.add(gantry);
 
       this.sideBelts.push({
@@ -1256,9 +1347,9 @@ export class GameScene {
       }
     }
 
-    // Realistic per-strip hinged vinyl curtain physics!
-    const stripStiff = 68;
-    const stripDamp = 5.4;
+    // Realistic per-strip hinged vinyl curtain physics (calibrated for tall 1.96u strips)!
+    const stripStiff = 56;
+    const stripDamp = 5.8;
     for (let sIdx = 0; sIdx < this.curtainStrips.length; sIdx++) {
       const strip = this.curtainStrips[sIdx];
       let contactAngle = 0; // negative X rotation swings strip outward (+Z) over emerging bag
@@ -1272,12 +1363,12 @@ export class GameScene {
           if (dx > halfW) continue;
 
           // Bag moves from spawnZ (-3.85) outward past curtainWorldZ (-3.41)
-          const frontZ = bag.z + 0.64;
-          const backZ = bag.z - 0.56;
-          if (frontZ > this.curtainWorldZ - 0.14 && backZ < this.curtainWorldZ + 0.18) {
+          const frontZ = bag.z + 0.58;
+          const backZ = bag.z - 0.52;
+          if (frontZ > this.curtainWorldZ - 0.12 && backZ < this.curtainWorldZ + 0.16) {
             const widthFalloff = 1 - Math.pow(dx / halfW, 2) * 0.35;
-            const depth = Math.min(1, (frontZ - (this.curtainWorldZ - 0.14)) / 0.52);
-            const bagTopPush = bag.spriteId === 's3_8' ? 1.18 : 1.04;
+            const depth = Math.min(1, (frontZ - (this.curtainWorldZ - 0.12)) / 0.56);
+            const bagTopPush = bag.spriteId === 's3_8' ? 0.88 : 0.72;
             const push = -depth * bagTopPush * widthFalloff;
             if (push < contactAngle) contactAngle = push;
           }
@@ -1286,7 +1377,7 @@ export class GameScene {
 
       if (contactAngle < -0.02) {
         // Bag is physically pushing this strip outward — follow smoothly with slight flex resistance!
-        const pushForce = (contactAngle - strip.angle) * 28;
+        const pushForce = (contactAngle - strip.angle) * 26;
         strip.vel += pushForce * dt;
         strip.angle += strip.vel * dt;
         if (strip.angle > contactAngle) {
@@ -1295,17 +1386,17 @@ export class GameScene {
         }
       } else {
         // Free damped spring flutter back through vertical into shadowed rest
-        const rest = Math.sin(this.elapsed * 2.2 + sIdx * 0.5) * 0.012;
+        const rest = Math.sin(this.elapsed * 2.2 + sIdx * 0.5) * 0.01;
         const accel = -stripStiff * (strip.angle - rest) - stripDamp * strip.vel;
         strip.vel += accel * dt;
         strip.angle += strip.vel * dt;
       }
 
-      strip.angle = Math.max(-1.42, Math.min(0.42, strip.angle));
+      strip.angle = Math.max(-1.08, Math.min(0.28, strip.angle));
       strip.pivot.rotation.x = strip.angle;
 
       // Subtle light/shadow darkening inside the emitter tunnel when closed vs bright when pushed out
-      const lit = Math.max(0, Math.min(1, -strip.angle / 1.0));
+      const lit = Math.max(0, Math.min(1, -strip.angle / 0.75));
       const shade = 0.74 + lit * 0.26;
       strip.mat.color.setRGB(
         (sIdx % 2 === 0 ? 0.94 : 0.88) * shade,

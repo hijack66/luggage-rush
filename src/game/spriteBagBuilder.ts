@@ -10,6 +10,7 @@ export interface SpriteBagHandle {
 
 const texLoader = new THREE.TextureLoader();
 const textureCache = new Map<string, THREE.Texture>();
+const aspectCache = new Map<string, { w: number; h: number }>();
 const planeGeo = new THREE.PlaneGeometry(1, 1);
 const shadowGeo = new THREE.CircleGeometry(0.62, 20);
 const shadowMat = new THREE.MeshBasicMaterial({
@@ -19,27 +20,38 @@ const shadowMat = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
-function getSpriteTexture(spriteId: string): THREE.Texture {
-  const cached = textureCache.get(spriteId);
-  if (cached) return cached;
-  const tex = texLoader.load(`./sprites/${spriteId}.webp`, (loaded) => {
+function getPngTexture(url: string, onDims?: (w: number, h: number) => void): THREE.Texture {
+  const cached = textureCache.get(url);
+  if (cached) {
+    const dims = aspectCache.get(url);
+    if (dims && onDims) onDims(dims.w, dims.h);
+    return cached;
+  }
+  const tex = texLoader.load(url, (loaded) => {
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.minFilter = THREE.LinearMipmapLinearFilter;
     loaded.magFilter = THREE.LinearFilter;
+    loaded.anisotropy = 8;
     loaded.needsUpdate = true;
+    const img = loaded.image as HTMLImageElement | undefined;
+    if (img && img.width > 0) {
+      aspectCache.set(url, { w: img.width, h: img.height });
+      if (onDims) onDims(img.width, img.height);
+    }
   });
   tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(spriteId, tex);
+  tex.anisotropy = 8;
+  textureCache.set(url, tex);
   return tex;
 }
 
 export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBagHandle {
   const group = new THREE.Group();
 
-  // Crisp soft oval ground shadow right on the conveyor belt
+  // Soft oval shadow right on the conveyor belt
   const shadow = new THREE.Mesh(shadowGeo, shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(1.1, 0.72, 1);
+  shadow.scale.set(1.06, 0.7, 1);
   shadow.position.y = 0.03;
   group.add(shadow);
 
@@ -47,31 +59,31 @@ export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBa
   let halo: THREE.Mesh | undefined;
   if (special === 'vip') {
     halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.86, 28),
-      new THREE.MeshBasicMaterial({ color: '#ffcf2e', side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
+      new THREE.RingGeometry(0.64, 0.82, 28),
+      new THREE.MeshBasicMaterial({ color: '#ffcf2e', side: THREE.DoubleSide, transparent: true, opacity: 0.94 }),
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.05;
     group.add(halo);
   } else if (special === 'fragile') {
     halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.84, 28),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+      new THREE.RingGeometry(0.64, 0.8, 28),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.05;
     group.add(halo);
   } else if (special === 'mystery') {
     halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.84, 28),
-      new THREE.MeshBasicMaterial({ color: '#a855f7', side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+      new THREE.RingGeometry(0.64, 0.8, 28),
+      new THREE.MeshBasicMaterial({ color: '#a855f7', side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.05;
     group.add(halo);
   } else if (special === 'contraband') {
     halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.88, 28),
+      new THREE.RingGeometry(0.64, 0.84, 28),
       new THREE.MeshBasicMaterial({ color: '#ef2c56', side: THREE.DoubleSide, transparent: true, opacity: 0.95 }),
     );
     halo.rotation.x = -Math.PI / 2;
@@ -79,12 +91,10 @@ export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBa
     group.add(halo);
   }
 
-  // Upright crisp 2.5D illustrated standee tilted toward the camera for perfect readability!
-  const tex = getSpriteTexture(spriteId);
+  const maxWorld = 1.44; // sized with generous headroom beneath the tall 2.22 emitter curtain!
   const spriteMat = new THREE.MeshBasicMaterial({
-    map: tex,
     transparent: true,
-    alphaTest: 0.06,
+    alphaTest: 0.2,
     side: THREE.DoubleSide,
     color:
       special === 'contraband'
@@ -95,16 +105,31 @@ export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBa
   });
 
   const spriteMesh = new THREE.Mesh(planeGeo, spriteMat);
-  spriteMesh.scale.set(1.52, 1.52, 1);
-  // Slight backward tilt matches our high-angle conveyor camera (~35–42 deg)
-  spriteMesh.rotation.x = -0.62;
-  spriteMesh.position.set(0, 0.68, 0);
+  spriteMesh.scale.set(maxWorld * 0.9, maxWorld * 0.9, 1);
+  spriteMesh.rotation.x = -0.58;
+  spriteMesh.position.set(0, 0.62, 0);
   group.add(spriteMesh);
+
+  const applyAspect = (iw: number, ih: number) => {
+    if (!iw || !ih) return;
+    if (iw >= ih) {
+      const h = maxWorld * (ih / iw);
+      spriteMesh.scale.set(maxWorld, h, 1);
+      spriteMesh.position.y = h * 0.44;
+    } else {
+      const w = maxWorld * (iw / ih);
+      spriteMesh.scale.set(w, maxWorld, 1);
+      spriteMesh.position.y = maxWorld * 0.44;
+    }
+  };
+
+  spriteMat.map = getPngTexture(`./sprites/${spriteId}.png`, applyAspect);
+  spriteMat.needsUpdate = true;
 
   let beacon: THREE.Mesh | undefined;
   if (special === 'contraband') {
     beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 12),
+      new THREE.SphereGeometry(0.17, 12, 12),
       new THREE.MeshStandardMaterial({
         color: '#ff2e55',
         emissive: '#ff1e42',
@@ -112,31 +137,50 @@ export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBa
         roughness: 0.2,
       }),
     );
-    beacon.position.set(0, 1.28, 0.15);
+    beacon.position.set(0, 1.24, 0.14);
     group.add(beacon);
   }
 
-  // Resize standee cleanly to true image aspect ratio once texture loads
-  const img = tex.image as HTMLImageElement | undefined;
+  return { group, spriteMesh, beacon, halo };
+}
+
+// Airport ground prop standee builder (sliced from the user's crisp airport props sheet!)
+export function buildAirportProp(propId: string, maxWorld: number): THREE.Group {
+  const group = new THREE.Group();
+
+  const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(maxWorld * 0.62, maxWorld * 0.34, 1);
+  shadow.position.y = 0.025;
+  group.add(shadow);
+
+  const mat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    alphaTest: 0.2,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(planeGeo, mat);
+  mesh.scale.set(maxWorld, maxWorld, 1);
+  mesh.rotation.x = -0.58;
+  mesh.position.y = maxWorld * 0.4;
+  group.add(mesh);
+
   const applyAspect = (iw: number, ih: number) => {
     if (!iw || !ih) return;
-    const maxWorld = 1.62;
     if (iw >= ih) {
-      spriteMesh.scale.set(maxWorld, maxWorld * (ih / iw), 1);
-      spriteMesh.position.y = (maxWorld * (ih / iw)) * 0.44;
+      const h = maxWorld * (ih / iw);
+      mesh.scale.set(maxWorld, h, 1);
+      mesh.position.y = h * 0.42;
+      shadow.scale.set(maxWorld * 0.66, maxWorld * 0.32, 1);
     } else {
-      spriteMesh.scale.set(maxWorld * (iw / ih), maxWorld, 1);
-      spriteMesh.position.y = maxWorld * 0.44;
+      const w = maxWorld * (iw / ih);
+      mesh.scale.set(w, maxWorld, 1);
+      mesh.position.y = maxWorld * 0.42;
+      shadow.scale.set(w * 0.72, w * 0.36, 1);
     }
   };
-  if (img && img.width > 0) {
-    applyAspect(img.width, img.height);
-  } else {
-    texLoader.load(`./sprites/${spriteId}.webp`, (loaded) => {
-      const li = loaded.image as HTMLImageElement;
-      applyAspect(li.width, li.height);
-    });
-  }
 
-  return { group, spriteMesh, beacon, halo };
+  mat.map = getPngTexture(`./props/${propId}.png`, applyAspect);
+  mat.needsUpdate = true;
+  return group;
 }

@@ -70,7 +70,7 @@ export function BriefingModal({
                 {tierUnlock.previewIds.map((id) => (
                   <img
                     key={id}
-                    src={`./sprites/${id}.webp`}
+                    src={`./sprites/${id}.png`}
                     alt=""
                     className="tier-preview-img"
                   />

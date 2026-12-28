@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { AIRPORTS } from './airports';
 import { audio } from './audio';
 import { buildLandmark } from './landmarks';
-import { type BagVisualHandle, buildLuggageModel } from './luggageModels';
+import { buildSpriteBag, type SpriteBagHandle } from './spriteBagBuilder';
+import { pickSpriteForStage } from './spriteCatalog';
 import type {
   AirportStage,
-  BagModelKind,
   DestinationBelt,
   FloatingPopup,
   GameplayPhase,
@@ -38,7 +38,8 @@ interface ActiveBag {
   shape: DestinationBelt['shape'];
   special: SpecialKind;
   revealed: boolean;
-  visual: BagVisualHandle;
+  visual: SpriteBagHandle;
+  bonusCoins: number;
   z: number;
   x: number;
   y: number;
@@ -50,7 +51,7 @@ interface ActiveBag {
   bobPhase: number;
   vipTimer: number;
   vipMax: number;
-  modelKind: BagModelKind;
+  spriteId: string;
   wrongSort?: boolean;
 }
 
@@ -67,8 +68,6 @@ export interface GameSceneCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onStageComplete: (result: StageResult) => void;
 }
-
-const BAG_MODELS: BagModelKind[] = ['suitcase', 'cat', 'golf', 'gift', 'surfboard', 'duffel'];
 
 function createChevronTexture(bg: string, arrow: string, dir: 'down' | 'left' | 'right'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -763,6 +762,8 @@ export class GameScene {
     }
     this.lastBagBeltId = belt.id;
 
+    const sprite = pickSpriteForStage(this.stage.stage, this.skinId, this.finalRushActive);
+
     let special: SpecialKind = 'normal';
     const pool = this.stage.specialPool.filter((p) => p !== 'normal');
     if (pool.length > 0) {
@@ -773,8 +774,12 @@ export class GameScene {
       }
     }
 
-    const modelKind = BAG_MODELS[Math.floor(Math.random() * BAG_MODELS.length)];
-    const visual = buildLuggageModel(modelKind, belt.color, special, this.skinId);
+    // Cardboard boxes with ↑↑ arrows automatically count as Fragile (+50 bonus!)
+    if (sprite.fragileBox && special === 'normal') {
+      special = 'fragile';
+    }
+
+    const visual = buildSpriteBag(sprite.id, special);
     visual.group.position.set(0, 0.3, this.spawnZ);
     this.bagsGroup.add(visual.group);
 
@@ -792,6 +797,7 @@ export class GameScene {
       special,
       revealed: special !== 'mystery',
       visual,
+      bonusCoins: sprite.bonusCoins ?? 0,
       z: this.spawnZ,
       x: 0,
       y: 0.3,
@@ -802,7 +808,7 @@ export class GameScene {
       bobPhase: Math.random() * Math.PI * 2,
       vipTimer: vipMax,
       vipMax,
-      modelKind,
+      spriteId: sprite.id,
     });
   }
 
@@ -858,7 +864,13 @@ export class GameScene {
           col = '#f59e0b';
         }
 
-        this.coinsEarned += this.feverActive ? 10 : bag.special === 'vip' || bag.special === 'fragile' ? 8 : 5;
+        const rareBonus = bag.bonusCoins || 0;
+        this.coinsEarned +=
+          (this.feverActive ? 10 : bag.special === 'vip' || bag.special === 'fragile' ? 8 : 5) +
+          rareBonus;
+        if (rareBonus > 0) {
+          sub = sub ? `${sub} · +${rareBonus}🪙` : `Rare +${rareBonus}🪙`;
+        }
         this.score += pts;
         audio.playCorrect(this.chain, bag.special === 'vip' || this.feverActive);
         this.spawnParticles(bag.x, 0.85, bag.z, this.feverActive ? '#ffcf2e' : belt.def.color, 10);
@@ -1256,16 +1268,16 @@ export class GameScene {
           const bag = this.bags[bIdx];
           if (bag.state !== 'riding') continue;
           const dx = Math.abs(bag.x - strip.x);
-          const halfW = bag.modelKind === 'surfboard' ? 0.42 : 0.66;
+          const halfW = 0.68;
           if (dx > halfW) continue;
 
           // Bag moves from spawnZ (-3.85) outward past curtainWorldZ (-3.41)
-          const frontZ = bag.z + (bag.modelKind === 'surfboard' ? 0.72 : 0.62);
-          const backZ = bag.z - (bag.modelKind === 'surfboard' ? 0.72 : 0.56);
+          const frontZ = bag.z + 0.64;
+          const backZ = bag.z - 0.56;
           if (frontZ > this.curtainWorldZ - 0.14 && backZ < this.curtainWorldZ + 0.18) {
             const widthFalloff = 1 - Math.pow(dx / halfW, 2) * 0.35;
             const depth = Math.min(1, (frontZ - (this.curtainWorldZ - 0.14)) / 0.52);
-            const bagTopPush = bag.modelKind === 'cat' ? 1.18 : bag.modelKind === 'golf' ? 1.1 : 0.92;
+            const bagTopPush = bag.spriteId === 's3_8' ? 1.18 : 1.04;
             const push = -depth * bagTopPush * widthFalloff;
             if (push < contactAngle) contactAngle = push;
           }
@@ -1492,9 +1504,9 @@ export class GameScene {
     const tags: ProjectedBagTag[] = [];
     for (const b of this.bags) {
       if (b.state !== 'riding') continue;
-      // Hover cleanly ABOVE the luggage (never stuck onto it!)
-      const bob = this.reduceMotion ? 0 : Math.sin(b.bobPhase * 0.9) * 0.14;
-      const proj = this.projectPoint(b.x, b.y + 1.68 + bob, b.z - 0.12);
+      // Display city name tag cleanly BELOW the bag on the belt with a soft glow!
+      const bob = this.reduceMotion ? 0 : Math.sin(b.bobPhase * 0.85) * 0.05;
+      const proj = this.projectPoint(b.x, b.y + 0.04 + bob, b.z + 0.9);
       if (!proj.visible) continue;
       tags.push({
         id: b.id,

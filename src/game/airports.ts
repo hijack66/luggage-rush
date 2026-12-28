@@ -89,7 +89,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#1db899',
     },
     dests: [
-      { id: 'mashhad', city: 'Mashhad', flag: '🇮🇷' },
+      { id: 'doha', city: 'Doha', flag: '🇶🇦' },
       { id: 'istanbul', city: 'Istanbul', flag: '🇹🇷' },
     ],
   },
@@ -115,7 +115,7 @@ const SEEDS: AirportSeed[] = [
     },
     dests: [
       { id: 'doha', city: 'Doha', flag: '🇶🇦' },
-      { id: 'mumbai', city: 'Mumbai', flag: '🇮🇳' },
+      { id: 'baku', city: 'Baku', flag: '🇦🇿' },
     ],
     introduces: 'vip',
   },
@@ -140,7 +140,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#e03e6b',
     },
     dests: [
-      { id: 'ankara', city: 'Ankara', flag: '🇹🇷' },
+      { id: 'dubai', city: 'Dubai', flag: '🇦🇪' },
       { id: 'athens', city: 'Athens', flag: '🇬🇷' },
       { id: 'vienna', city: 'Vienna', flag: '🇦🇹' },
     ],
@@ -193,7 +193,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ffcf2e',
     },
     dests: [
-      { id: 'jeddah', city: 'Jeddah', flag: '🇸🇦' },
+      { id: 'dubai', city: 'Dubai', flag: '🇦🇪' },
       { id: 'doha', city: 'Doha', flag: '🇶🇦' },
       { id: 'kuwait', city: 'Kuwait', flag: '🇰🇼' },
       { id: 'amman', city: 'Amman', flag: '🇯🇴' },
@@ -251,7 +251,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#d9822b',
     },
     dests: [
-      { id: 'luxor', city: 'Luxor', flag: '🇪🇬' },
+      { id: 'athens', city: 'Athens', flag: '🇬🇷' },
       { id: 'rome', city: 'Rome', flag: '🇮🇹' },
       { id: 'nairobi', city: 'Nairobi', flag: '🇰🇪' },
       { id: 'madrid', city: 'Madrid', flag: '🇪🇸' },
@@ -278,7 +278,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ef2c56',
     },
     dests: [
-      { id: 'marrakesh', city: 'Marrakesh', flag: '🇲🇦' },
+      { id: 'madrid', city: 'Madrid', flag: '🇪🇸' },
       { id: 'lisbon', city: 'Lisbon', flag: '🇵🇹' },
       { id: 'paris', city: 'Paris', flag: '🇫🇷' },
       { id: 'dakar', city: 'Dakar', flag: '🇸🇳' },
@@ -305,7 +305,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ff7a29',
     },
     dests: [
-      { id: 'mombasa', city: 'Mombasa', flag: '🇰🇪' },
+      { id: 'doha', city: 'Doha', flag: '🇶🇦' },
       { id: 'cairo', city: 'Cairo', flag: '🇪🇬' },
       { id: 'addis', city: 'Addis Ababa', flag: '🇪🇹' },
       { id: 'capetown', city: 'Cape Town', flag: '🇿🇦' },
@@ -332,7 +332,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ffcf2e',
     },
     dests: [
-      { id: 'joburg', city: 'Johannesburg', flag: '🇿🇦' },
+      { id: 'dubai', city: 'Dubai', flag: '🇦🇪' },
       { id: 'nairobi', city: 'Nairobi', flag: '🇰🇪' },
       { id: 'london', city: 'London', flag: '🇬🇧' },
       { id: 'rio', city: 'Rio', flag: '🇧🇷' },
@@ -360,7 +360,7 @@ const SEEDS: AirportSeed[] = [
     },
     dests: [
       { id: 'accra', city: 'Accra', flag: '🇬🇭' },
-      { id: 'abuja', city: 'Abuja', flag: '🇳🇬' },
+      { id: 'paris', city: 'Paris', flag: '🇫🇷' },
       { id: 'cairo', city: 'Cairo', flag: '🇪🇬' },
       { id: 'london', city: 'London', flag: '🇬🇧' },
       { id: 'nairobi', city: 'Nairobi', flag: '🇰🇪' },
@@ -417,7 +417,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#e85d75',
     },
     dests: [
-      { id: 'lyon', city: 'Lyon', flag: '🇫🇷' },
+      { id: 'rome', city: 'Rome', flag: '🇮🇹' },
       { id: 'lisbon', city: 'Lisbon', flag: '🇵🇹' },
       { id: 'berlin', city: 'Berlin', flag: '🇩🇪' },
       { id: 'amsterdam', city: 'Amsterdam', flag: '🇳🇱' },
@@ -445,7 +445,7 @@ const SEEDS: AirportSeed[] = [
     },
     dests: [
       { id: 'dublin', city: 'Dublin', flag: '🇮🇪' },
-      { id: 'edinburgh', city: 'Edinburgh', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
+      { id: 'amsterdam', city: 'Amsterdam', flag: '🇳🇱' },
       { id: 'zurich', city: 'Zurich', flag: '🇨🇭' },
       { id: 'paris', city: 'Paris', flag: '🇫🇷' },
     ],
@@ -471,8 +471,8 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#14b885',
     },
     dests: [
-      { id: 'milan', city: 'Milan', flag: '🇮🇹' },
-      { id: 'venice', city: 'Venice', flag: '🇮🇹' },
+      { id: 'vienna', city: 'Vienna', flag: '🇦🇹' },
+      { id: 'zurich', city: 'Zurich', flag: '🇨🇭' },
       { id: 'athens', city: 'Athens', flag: '🇬🇷' },
       { id: 'barcelona', city: 'Barcelona', flag: '🇪🇸' },
       { id: 'paris', city: 'Paris', flag: '🇫🇷' },
@@ -503,7 +503,7 @@ const SEEDS: AirportSeed[] = [
       { id: 'lisbon', city: 'Lisbon', flag: '🇵🇹' },
       { id: 'rome', city: 'Rome', flag: '🇮🇹' },
       { id: 'paris', city: 'Paris', flag: '🇫🇷' },
-      { id: 'ibiza', city: 'Ibiza', flag: '🇪🇸' },
+      { id: 'london', city: 'London', flag: '🇬🇧' },
     ],
   },
   {
@@ -613,7 +613,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ef2c56',
     },
     dests: [
-      { id: 'cusco', city: 'Cusco', flag: '🇵🇪' },
+      { id: 'buenos', city: 'Buenos Aires', flag: '🇦🇷' },
       { id: 'bogota', city: 'Bogotá', flag: '🇨🇴' },
       { id: 'santiago', city: 'Santiago', flag: '🇨🇱' },
       { id: 'rio', city: 'Rio', flag: '🇧🇷' },
@@ -641,8 +641,8 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ffffff',
     },
     dests: [
-      { id: 'vancouver', city: 'Vancouver', flag: '🇨🇦' },
-      { id: 'montreal', city: 'Montreal', flag: '🇨🇦' },
+      { id: 'tokyo', city: 'Tokyo', flag: '🇯🇵' },
+      { id: 'paris', city: 'Paris', flag: '🇫🇷' },
       { id: 'chicago', city: 'Chicago', flag: '🇺🇸' },
       { id: 'newyork', city: 'New York', flag: '🇺🇸' },
       { id: 'london', city: 'London', flag: '🇬🇧' },
@@ -669,7 +669,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ef2c56',
     },
     dests: [
-      { id: 'cancun', city: 'Cancún', flag: '🇲🇽' },
+      { id: 'havana', city: 'Havana', flag: '🇨🇺' },
       { id: 'miami', city: 'Miami', flag: '🇺🇸' },
       { id: 'lima', city: 'Lima', flag: '🇵🇪' },
       { id: 'bogota', city: 'Bogotá', flag: '🇨🇴' },
@@ -697,7 +697,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ffcf24',
     },
     dests: [
-      { id: 'saopaulo', city: 'São Paulo', flag: '🇧🇷' },
+      { id: 'lisbon', city: 'Lisbon', flag: '🇵🇹' },
       { id: 'buenos', city: 'Buenos Aires', flag: '🇦🇷' },
       { id: 'lima', city: 'Lima', flag: '🇵🇪' },
       { id: 'bogota', city: 'Bogotá', flag: '🇨🇴' },
@@ -786,7 +786,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ffcf2e',
     },
     dests: [
-      { id: 'phuket', city: 'Phuket', flag: '🇹🇭' },
+      { id: 'kuala', city: 'Kuala Lumpur', flag: '🇲🇾' },
       { id: 'singapore', city: 'Singapore', flag: '🇸🇬' },
       { id: 'hanoi', city: 'Hanoi', flag: '🇻🇳' },
       { id: 'seoul', city: 'Seoul', flag: '🇰🇷' },
@@ -815,7 +815,7 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ef2c56',
     },
     dests: [
-      { id: 'busan', city: 'Busan', flag: '🇰🇷' },
+      { id: 'beijing', city: 'Beijing', flag: '🇨🇳' },
       { id: 'tokyo', city: 'Tokyo', flag: '🇯🇵' },
       { id: 'taipei', city: 'Taipei', flag: '🇹🇼' },
       { id: 'singapore', city: 'Singapore', flag: '🇸🇬' },
@@ -844,8 +844,8 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ff3b5c',
     },
     dests: [
-      { id: 'osaka', city: 'Osaka', flag: '🇯🇵' },
-      { id: 'sapporo', city: 'Sapporo', flag: '🇯🇵' },
+      { id: 'bangkok', city: 'Bangkok', flag: '🇹🇭' },
+      { id: 'sydney', city: 'Sydney', flag: '🇦🇺' },
       { id: 'seoul', city: 'Seoul', flag: '🇰🇷' },
       { id: 'taipei', city: 'Taipei', flag: '🇹🇼' },
       { id: 'honolulu', city: 'Honolulu', flag: '🇺🇸' },
@@ -873,9 +873,9 @@ const SEEDS: AirportSeed[] = [
       towerTrim: '#ff7a29',
     },
     dests: [
-      { id: 'melbourne', city: 'Melbourne', flag: '🇦🇺' },
+      { id: 'tokyo', city: 'Tokyo', flag: '🇯🇵' },
       { id: 'auckland', city: 'Auckland', flag: '🇳🇿' },
-      { id: 'perth', city: 'Perth', flag: '🇦🇺' },
+      { id: 'kuala', city: 'Kuala Lumpur', flag: '🇲🇾' },
       { id: 'bali', city: 'Bali', flag: '🇮🇩' },
       { id: 'fiji', city: 'Suva', flag: '🇫🇯' },
       { id: 'singapore', city: 'Singapore', flag: '🇸🇬' },
@@ -903,7 +903,7 @@ const SEEDS: AirportSeed[] = [
     },
     dests: [
       { id: 'sydney', city: 'Sydney', flag: '🇦🇺' },
-      { id: 'wellington', city: 'Wellington', flag: '🇳🇿' },
+      { id: 'seoul', city: 'Seoul', flag: '🇰🇷' },
       { id: 'fiji', city: 'Suva', flag: '🇫🇯' },
       { id: 'tokyo', city: 'Tokyo', flag: '🇯🇵' },
       { id: 'singapore', city: 'Singapore', flag: '🇸🇬' },

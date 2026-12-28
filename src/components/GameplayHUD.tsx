@@ -97,35 +97,39 @@ export function GameplayHUD({
         </div>
       )}
 
-      {/* Hovering / Bouncing Tags floating ABOVE each luggage item */}
+      {/* Glowing City Name Tags sitting BELOW each luggage item on the belt */}
       <div className="bag-tags-layer">
         {hud.tags.map((tag) => {
           const isMysteryHidden = tag.special === 'mystery' && !tag.revealed;
           const isContraband = tag.special === 'contraband';
+          const glowColor = isContraband
+            ? 'rgba(239, 44, 86, 0.58)'
+            : isMysteryHidden
+              ? 'rgba(139, 70, 245, 0.52)'
+              : `${tag.color}88`;
           return (
             <div
               key={tag.id}
-              className={`floating-bag-tag ${tag.isActive ? 'active' : ''} ${
+              className={`floating-bag-tag tag-below ${tag.isActive ? 'active' : ''} ${
                 isContraband ? 'contraband' : isMysteryHidden ? 'mystery' : tag.special
               }`}
               style={{
                 left: tag.x,
                 top: tag.y,
-                transform: `translate(-50%, -100%) scale(${tag.scale})`,
+                transform: `translate(-50%, 0%) scale(${tag.scale})`,
               }}
             >
-              {tag.special === 'vip' && <span className="tag-special-badge vip">★ VIP 2×</span>}
-              {tag.special === 'fragile' && (
-                <span className="tag-special-badge fragile">FRAGILE +50</span>
-              )}
-              {isContraband && (
-                <span className="tag-special-badge contraband">TAP TO REJECT</span>
-              )}
-
-              <div className="tag-pill">
+              <div
+                className="tag-pill"
+                style={{
+                  boxShadow: tag.isActive
+                    ? `0 0 18px 4px ${glowColor}, 0 6px 16px rgba(17, 13, 38, 0.28), 0 0 0 3px #ffffff`
+                    : `0 0 12px 2px ${glowColor}, 0 5px 12px rgba(17, 13, 38, 0.22), 0 0 0 2.5px #fffdf8`,
+                }}
+              >
                 {isContraband ? (
                   <>
-                    <ShieldAlert size={15} />
+                    <ShieldAlert size={14} />
                     <span>X-RAY</span>
                   </>
                 ) : isMysteryHidden ? (
@@ -144,12 +148,19 @@ export function GameplayHUD({
               </div>
 
               {tag.special === 'vip' && (
-                <div className="tag-vip-bar">
-                  <span style={{ width: `${Math.round(tag.vipProgress * 100)}%` }} />
-                </div>
+                <>
+                  <div className="tag-vip-bar">
+                    <span style={{ width: `${Math.round(tag.vipProgress * 100)}%` }} />
+                  </div>
+                  <span className="tag-special-badge vip">★ VIP 2×</span>
+                </>
               )}
-
-              <span className="tag-hover-stem" aria-hidden="true" />
+              {tag.special === 'fragile' && (
+                <span className="tag-special-badge fragile">FRAGILE +50</span>
+              )}
+              {isContraband && (
+                <span className="tag-special-badge contraband">TAP TO REJECT</span>
+              )}
             </div>
           );
         })}

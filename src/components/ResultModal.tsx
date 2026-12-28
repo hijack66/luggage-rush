@@ -67,18 +67,18 @@ export function ResultModal({
             <h2 className="ticket-title">
               {result.won
                 ? result.stars === 5
-                  ? 'Flawless 5★ Legend!'
+                  ? 'Masterful Luggage Rush management!'
                   : result.stars >= 4
-                    ? 'Awesome flight!'
-                    : 'Stage cleared!'
+                    ? 'Great Luggage Rush management!'
+                    : 'You managed the luggages!'
                 : 'All 3 boarding passes shredded!'}
             </h2>
             <p className="ticket-subtitle" style={{ marginBottom: 8 }}>
               {result.won
                 ? result.newUnlock && nextAirport
-                  ? `Unlocked ${nextAirport.flag} ${nextAirport.city}!`
-                  : 'Ready for your next destination?'
-                : 'Wrong bags hit the wrong belts. One more run?'}
+                  ? `Unlocked ${nextAirport.flag} ${nextAirport.city}! Every bag reached the right belt.`
+                  : 'Every bag reached the right belt!'
+                : 'Wrong bags hit the wrong belts. Ready to manage the next rush?'}
             </p>
 
             {/* Rewards chips */}

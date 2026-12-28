@@ -1,4 +1,5 @@
 import { AIRPORTS, SPECIAL_DESCRIPTIONS } from '../game/airports';
+import { getTierUnlockForStage } from '../game/spriteCatalog';
 import type { AirportStage } from '../game/types';
 import { ShapeBadge } from './ShapeBadge';
 
@@ -16,6 +17,7 @@ export function BriefingModal({
   onBack,
 }: BriefingModalProps) {
   const introSpec = airport.introduces ? SPECIAL_DESCRIPTIONS[airport.introduces] : null;
+  const tierUnlock = getTierUnlockForStage(airport.stage);
 
   return (
     <div className="modal-backdrop">
@@ -38,7 +40,7 @@ export function BriefingModal({
             {airport.country} · {airport.airportName}
           </p>
           <p className="ticket-copy">
-            Watch the floating tag above each bag and sort fast! Hit <strong>×5</strong> for{' '}
+            Read the glowing city tag under each bag and sort fast! Hit <strong>×5</strong> for{' '}
             <strong>FEVER 2×</strong>. Goals: <strong>{airport.targetScore}</strong> pts &amp;{' '}
             <strong>×{airport.targetChain}</strong> chain for all <strong>5★</strong>.
           </p>
@@ -60,6 +62,22 @@ export function BriefingModal({
               </div>
             ))}
           </div>
+
+          {tierUnlock && (
+            <div className="tier-unlock-box">
+              <div className="tier-unlock-title">New Items Unlocked: {tierUnlock.title}</div>
+              <div className="tier-unlock-row">
+                {tierUnlock.previewIds.map((id) => (
+                  <img
+                    key={id}
+                    src={`./sprites/${id}.webp`}
+                    alt=""
+                    className="tier-preview-img"
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {introSpec && (
             <div className="special-callout">
@@ -86,7 +104,7 @@ export function BriefingModal({
             style={{ width: '100%', marginTop: 9, padding: '11px 18px', fontSize: '0.94rem' }}
             onClick={onBack}
           >
-            Back to globe
+            Back to world map
           </button>
         </div>
       </div>

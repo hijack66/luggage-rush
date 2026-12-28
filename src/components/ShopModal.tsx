@@ -44,11 +44,11 @@ export function ShopModal({
               return (
                 <div key={skin.id} className="setting-row">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <div className="skin-swatches">
-                      {skin.preview.map((hex) => (
-                        <span key={hex} style={{ background: hex }} />
-                      ))}
-                    </div>
+                    <img
+                      src={skin.previewSprite}
+                      alt={skin.name}
+                      className="shop-sprite-thumb"
+                    />
                     <div style={{ minWidth: 0 }}>
                       <div className="setting-label">{skin.name}</div>
                       <div className="setting-desc">{skin.tagline}</div>

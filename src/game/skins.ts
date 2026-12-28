@@ -11,76 +11,77 @@ export interface LuggageSkin {
   name: string;
   tagline: string;
   cost: number;
-  preview: string[]; // 3 swatch colors for shop preview
+  preview: string[];
+  previewSprite: string;
   palettes: LuggagePaletteSwatch[];
 }
 
 export const LUGGAGE_SKINS: LuggageSkin[] = [
   {
     id: 'classic',
-    name: 'Classic Toy',
-    tagline: 'Cobalt, purple & tangerine',
+    name: 'Classic Vibrant',
+    tagline: 'All 84 items from Sheets 1 & 3',
     cost: 0,
-    preview: ['#3b7cff', '#8b46f5', '#ff7f1f'],
+    preview: ['#8b46f5', '#3b7cff', '#ff7f1f'],
+    previewSprite: './sprites/s1_0.webp',
     palettes: [
       { main: '#3b7cff', rib: '#1e50c9', accent: '#ff6d1f', handle: '#2f2559', spec: '#8dc0ff' },
       { main: '#8b46f5', rib: '#5e23ba', accent: '#ffcf2e', handle: '#5929b8', spec: '#c99eff' },
       { main: '#ff7f1f', rib: '#d95308', accent: '#ffdf38', handle: '#ff6200', spec: '#ffc166' },
       { main: '#ff4287', rib: '#c81d60', accent: '#43e0c6', handle: '#342254', spec: '#ff9ec2' },
       { main: '#16c99b', rib: '#0b9170', accent: '#ff6d1f', handle: '#283655', spec: '#80f5d4' },
-      { main: '#ffbe1a', rib: '#d48d00', accent: '#8b46f5', handle: '#2a1f4d', spec: '#ffe78a' },
     ],
   },
   {
-    id: 'neon',
-    name: 'Neon Arcade',
-    tagline: 'Electric cyan, magenta & lime',
+    id: 'ocean',
+    name: 'Ocean Blue',
+    tagline: 'Navy, sky & aqua collection',
     cost: 250,
-    preview: ['#00e5ff', '#ff2bd6', '#b8ff2c'],
+    preview: ['#1e3a8a', '#0ea5e9', '#14b8a6'],
+    previewSprite: './sprites/s2_1.webp',
     palettes: [
-      { main: '#00d8f5', rib: '#0093b8', accent: '#ff2bd6', handle: '#1b1636', spec: '#8ef5ff' },
-      { main: '#ff2bd6', rib: '#b80098', accent: '#c6ff00', handle: '#22143d', spec: '#ff94eb' },
-      { main: '#a8f519', rib: '#6ba800', accent: '#00d8f5', handle: '#1b2e1d', spec: '#dcff91' },
-      { main: '#7b3dff', rib: '#4d14cc', accent: '#00ffc8', handle: '#1e103d', spec: '#c2a6ff' },
+      { main: '#1e3a8a', rib: '#172554', accent: '#f59e0b', handle: '#0f172a', spec: '#60a5fa' },
+      { main: '#0ea5e9', rib: '#0284c7', accent: '#f59e0b', handle: '#0c4a6e', spec: '#7dd3fc' },
+      { main: '#14b8a6', rib: '#0f766e', accent: '#38bdf8', handle: '#134e4a', spec: '#5eead4' },
+    ],
+  },
+  {
+    id: 'safari',
+    name: 'Earth Safari',
+    tagline: 'Cream, rust, olive & leather',
+    cost: 400,
+    preview: ['#f3e2c7', '#c85a2b', '#6d7545'],
+    previewSprite: './sprites/s2_7.webp',
+    palettes: [
+      { main: '#f3e2c7', rib: '#d1b58e', accent: '#6e472b', handle: '#4a2e1a', spec: '#fff8ec' },
+      { main: '#c85a2b', rib: '#943c18', accent: '#e0b068', handle: '#59230e', spec: '#eb966f' },
+      { main: '#6d7545', rib: '#4d542e', accent: '#d9c29c', handle: '#2f331c', spec: '#9ea86c' },
     ],
   },
   {
     id: 'pastel',
-    name: 'Macaron Pop',
-    tagline: 'Strawberry, mint & lavender',
-    cost: 400,
-    preview: ['#ff9bb3', '#8ee5c6', '#c8b6ff'],
-    palettes: [
-      { main: '#ff9bb3', rib: '#e06784', accent: '#fff3a1', handle: '#7a4f66', spec: '#ffd4df' },
-      { main: '#8ee5c6', rib: '#4fb895', accent: '#ffb3c6', handle: '#366656', spec: '#c9f7e7' },
-      { main: '#c8b6ff', rib: '#8f78db', accent: '#ffd6a5', handle: '#4b3e73', spec: '#e6deff' },
-      { main: '#ffd6a5', rib: '#e0a563', accent: '#a0c4ff', handle: '#735334', spec: '#ffecd6' },
-    ],
-  },
-  {
-    id: 'royal',
-    name: 'Royal Gold',
-    tagline: 'Gilded gold, obsidian & emerald',
+    name: 'Pastel Candy',
+    tagline: 'Mint, pink, lavender & lemon',
     cost: 550,
-    preview: ['#f5b82e', '#2d3142', '#0fb981'],
+    preview: ['#7ee0d2', '#ff8fb8', '#b89af5'],
+    previewSprite: './sprites/s2_33.webp',
     palettes: [
-      { main: '#f5b82e', rib: '#b87f00', accent: '#2d3142', handle: '#2d3142', spec: '#ffe79e' },
-      { main: '#2d3142', rib: '#151824', accent: '#f5b82e', handle: '#f5b82e', spec: '#6c738f' },
-      { main: '#0fb981', rib: '#067d56', accent: '#ffd166', handle: '#14332a', spec: '#7af0c9' },
-      { main: '#a82047', rib: '#6b0d29', accent: '#ffd166', handle: '#2a1621', spec: '#e37b97' },
+      { main: '#7ee0d2', rib: '#4eb8a9', accent: '#ff8fb8', handle: '#346962', spec: '#c4f7ef' },
+      { main: '#ff8fb8', rib: '#d95d8b', accent: '#ffe169', handle: '#6e2d46', spec: '#ffcce0' },
+      { main: '#b89af5', rib: '#8668c7', accent: '#7ee0d2', handle: '#42316b', spec: '#e0d1ff' },
     ],
   },
   {
-    id: 'tropics',
-    name: 'Sunset Tropics',
-    tagline: 'Coral, mango & ocean teal',
+    id: 'stealth',
+    name: 'Stealth Dark',
+    tagline: 'Charcoal, slate, olive & black-red',
     cost: 700,
-    preview: ['#ff6b6b', '#ffa94d', '#22b8cf'],
+    preview: ['#30303a', '#7c8499', '#ef2c56'],
+    previewSprite: './sprites/s2_49.webp',
     palettes: [
-      { main: '#ff6b6b', rib: '#c94040', accent: '#ffe066', handle: '#4d2226', spec: '#ffb3b3' },
-      { main: '#ffa94d', rib: '#cf7419', accent: '#22b8cf', handle: '#4d2e14', spec: '#ffd5a8' },
-      { main: '#22b8cf', rib: '#0e7e91', accent: '#ff6b6b', handle: '#103c45', spec: '#8ee7f5' },
-      { main: '#f06595', rib: '#b83564', accent: '#ffd43b', handle: '#4d1e32', spec: '#ffadc9' },
+      { main: '#30303a', rib: '#1d1d24', accent: '#ef2c56', handle: '#141418', spec: '#616175' },
+      { main: '#7c8499', rib: '#535969', accent: '#30303a', handle: '#262933', spec: '#b1b8cc' },
+      { main: '#4d543b', rib: '#333827', accent: '#ef2c56', handle: '#1f2217', spec: '#7a8260' },
     ],
   },
 ];

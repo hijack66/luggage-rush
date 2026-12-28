@@ -2126,6 +2126,7 @@ button:disabled {
   width: min(calc(100vw - 24px), 392px);
   max-height: calc(100dvh - 28px);
   overflow-y: auto;
+  overflow-x: hidden;
   background: #fffdf9;
   border-radius: 26px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.34);

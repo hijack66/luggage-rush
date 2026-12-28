@@ -107,15 +107,6 @@ export function GlobeScreen({
         </div>
       </div>
 
-      {/* Centered Compact Luggage Rush Logo */}
-      <div className="globe-logo-wrap" aria-hidden="true">
-        <div className="globe-logo-handle" />
-        <div className="globe-logo-badge">
-          <span className="globe-logo-top">Luggage</span>{' '}
-          <span className="globe-logo-bottom">Rush</span>
-        </div>
-      </div>
-
       {/* Spacious Bright Illustrated 2.5D World Map */}
       <WorldMapView
         ref={mapRef}

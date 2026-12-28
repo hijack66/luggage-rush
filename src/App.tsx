@@ -6,6 +6,7 @@ import { PauseModal } from './components/PauseModal';
 import { ResultModal } from './components/ResultModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopModal } from './components/ShopModal';
+import { StartScreen } from './components/StartScreen';
 import { StudioIntro } from './components/StudioIntro';
 import { TrolleyTransition } from './components/TrolleyTransition';
 import { AIRPORTS } from './game/airports';
@@ -120,8 +121,17 @@ export function App() {
     gameSceneRef.current?.setSettings(save.settings.reduceMotion, save.equippedSkin);
   }, [save.settings.reduceMotion, save.equippedSkin]);
 
+  useEffect(() => {
+    const color =
+      screen === 'intro' ? '#000000' : screen === 'playing' ? airport.theme.bgTop : '#4cc4ff';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', color);
+    document.documentElement.style.backgroundColor = color;
+    document.body.style.backgroundColor = color;
+  }, [screen, airport.theme.bgTop]);
+
   const handleIntroDone = useCallback(() => {
-    setScreen('globe');
+    setScreen('start');
   }, []);
 
   const runWithTrolleys = useCallback((label: string, fn: () => void) => {
@@ -230,6 +240,24 @@ export function App() {
   return (
     <div className="app-shell">
       {screen === 'intro' && <StudioIntro onDone={handleIntroDone} />}
+
+      {screen === 'start' && (
+        <StartScreen
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
+          onOpenSettings={() => {
+            audio.unlock();
+            audio.playClick();
+            setSettingsOpen(true);
+          }}
+          onStart={() => {
+            runWithTrolleys('Opening world map...', () => {
+              setScreen('globe');
+              audio.setMusicMode('ambient');
+            });
+          }}
+        />
+      )}
 
       {screen === 'globe' && (
         <GlobeScreen

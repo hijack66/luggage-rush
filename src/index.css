@@ -30,16 +30,20 @@
 html,
 body,
 #root {
+  position: fixed;
+  inset: 0;
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   font-family: var(--font-body);
   color: var(--ink);
-  background: #1cc79d;
+  background: #4cc4ff;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button {
@@ -55,10 +59,12 @@ button:disabled {
 }
 
 .app-shell {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .scene-layer {
@@ -303,53 +309,154 @@ button:disabled {
   }
 }
 
-/* Floating compact Luggage Rush logo on top of the Globe launch screen */
-.globe-logo-wrap {
+/* ==================== PLAYFUL START SCREEN (SKY BLUE -> MINT TEAL) ==================== */
+.start-screen {
   position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  left: 0;
-  right: 0;
-  z-index: 16;
+  inset: 0;
+  z-index: 25;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 56px)
+    calc(env(safe-area-inset-right, 0px) + 22px)
+    calc(env(safe-area-inset-bottom, 0px) + 34px)
+    calc(env(safe-area-inset-left, 0px) + 22px);
+  background: linear-gradient(165deg, #4cc4ff 0%, #68d4f8 46%, #24cfa6 100%);
+  overflow: hidden;
+}
+
+.start-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.24) 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
   pointer-events: none;
-  animation: logoFloat 3.4s ease-in-out infinite;
 }
 
-.globe-logo-handle {
-  width: 58px;
-  height: 18px;
-  border: 6px solid #2a1f4d;
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-  margin-bottom: -6px;
-  transform: rotate(-3deg);
+.start-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
 }
 
-.globe-logo-badge {
-  background: linear-gradient(175deg, #ff3a63 0%, #e61f49 100%);
-  border-radius: 15px;
-  padding: 6px 14px 8px;
-  transform: rotate(-3deg);
-  box-shadow: 0 5px 0 #a31233, 0 10px 22px rgba(17, 13, 38, 0.28),
-    inset 0 2px 0 rgba(255, 255, 255, 0.28);
-  white-space: nowrap;
+.start-cloud.c1 {
+  width: 150px;
+  height: 46px;
+  top: 15%;
+  left: -30px;
+  animation: cloudDrift 18s ease-in-out infinite alternate;
 }
 
-.globe-logo-top {
+.start-cloud.c2 {
+  width: 190px;
+  height: 54px;
+  top: 26%;
+  right: -46px;
+  animation: cloudDrift 22s ease-in-out infinite alternate-reverse;
+}
+
+.start-cloud.c3 {
+  width: 130px;
+  height: 40px;
+  bottom: 18%;
+  left: 8%;
+  opacity: 0.55;
+  animation: cloudDrift 20s ease-in-out infinite alternate;
+}
+
+@keyframes cloudDrift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(22px);
+  }
+}
+
+.start-topbar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.start-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 410px;
+}
+
+.start-logo {
+  width: min(88vw, 370px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 18px 26px rgba(15, 42, 72, 0.24));
+  animation: startLogoFloat 3.4s ease-in-out infinite;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes startLogoFloat {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.015);
+  }
+}
+
+.start-tagline {
+  margin: 18px 0 24px;
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: clamp(0.95rem, 3.8vw, 1.12rem);
   font-weight: 700;
+  letter-spacing: 0.015em;
   color: #ffffff;
+  text-shadow: 0 2px 10px rgba(14, 52, 82, 0.28);
+  text-align: center;
 }
 
-.globe-logo-bottom {
+.start-cta {
+  width: min(86vw, 310px);
+  padding: 18px 28px;
+  font-size: 1.24rem;
+  border-radius: 24px;
+  letter-spacing: 0.01em;
+}
+
+.start-footer {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  color: #ffcf2e;
-  text-shadow: 0 2px 0 #b87300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 4px rgba(12, 48, 66, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-logo,
+  .start-cloud {
+    animation: none;
+  }
 }
 
 .globe-cta-stack {
@@ -560,9 +667,9 @@ button:disabled {
 
 .globe-topbar {
   position: absolute;
-  top: max(18px, env(safe-area-inset-top));
-  left: 18px;
-  right: 18px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: calc(env(safe-area-inset-left, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
   z-index: 15;
   display: flex;
   align-items: center;
@@ -635,7 +742,7 @@ button:disabled {
 .globe-card {
   position: absolute;
   left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   transform: translateX(-50%);
   width: min(calc(100% - 28px), 420px);
   z-index: 15;
@@ -719,9 +826,9 @@ button:disabled {
 /* ==================== GAMEPLAY HUD ==================== */
 .hud-topbar {
   position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: 14px;
-  right: 14px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -1133,7 +1240,7 @@ button:disabled {
 .reject-action-btn {
   position: absolute;
   left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   transform: translateX(-50%);
   z-index: 22;
   background: #221d36;

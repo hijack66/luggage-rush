@@ -3,15 +3,22 @@
   "short_name": "Luggage Rush",
   "description": "Sort colorful luggage across 30 iconic airports worldwide by NMB Studios.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0d5e5f",
-  "theme_color": "#24cfa6",
+  "background_color": "#4cc4ff",
+  "theme_color": "#4cc4ff",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='44' fill='%2324cfa6'/><rect x='30' y='58' width='132' height='102' rx='24' fill='%23ef2c56'/><path d='M68 58v-14a16 16 0 0 1 16-16h24a16 16 0 0 1 16 16v14' stroke='%232a1f4d' stroke-width='12' fill='none'/><rect x='66' y='88' width='60' height='36' rx='10' fill='%23ffcf2e'/></svg>",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

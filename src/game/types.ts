@@ -23,7 +23,7 @@ export type RegionId =
   | 'americas'
   | 'asia-pacific';
 
-export type GameScreen = 'intro' | 'globe' | 'playing';
+export type GameScreen = 'intro' | 'start' | 'globe' | 'playing';
 
 export type GameplayPhase = 'briefing' | 'countdown' | 'active' | 'paused' | 'won' | 'lost';
 

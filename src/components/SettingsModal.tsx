@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Difficulty, Settings } from '../game/types';
+import type { Settings } from '../game/types';
 
 interface SettingsModalProps {
   settings: Settings;
@@ -18,10 +18,6 @@ export function SettingsModal({
 
   const toggle = (key: 'sfxEnabled' | 'musicEnabled' | 'colorblindShapes' | 'reduceMotion') => {
     onChange({ ...settings, [key]: !settings[key] });
-  };
-
-  const setDiff = (d: Difficulty) => {
-    onChange({ ...settings, difficulty: d });
   };
 
   return (
@@ -69,24 +65,6 @@ export function SettingsModal({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Belt speed</div>
-                <div className="setting-desc">Adjust pace & reaction time</div>
-              </div>
-              <div className="diff-group">
-                {(['chill', 'normal', 'rush'] as Difficulty[]).map((d) => (
-                  <button
-                    key={d}
-                    className={`diff-btn ${settings.difficulty === d ? 'active' : ''}`}
-                    onClick={() => setDiff(d)}
-                  >
-                    {d === 'chill' ? 'Chill' : d === 'normal' ? 'Normal' : 'Rush'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="setting-row">
-              <div>
                 <div className="setting-label">Colorblind shapes</div>
                 <div className="setting-desc">Show ● ▲ ■ ★ ◆ ⬟ on tags & belts</div>
               </div>
@@ -116,6 +94,10 @@ export function SettingsModal({
             </div>
           </div>
 
+          <p className="setting-desc" style={{ marginBottom: 12 }}>
+            Belt speed increases automatically as you advance through the 30 airports.
+          </p>
+
           <button
             id="btn-reset-progress"
             className={`toy-btn ${confirmReset ? 'toy-btn-primary' : 'toy-btn-soft'}`}
@@ -129,7 +111,7 @@ export function SettingsModal({
               setConfirmReset(false);
             }}
           >
-            {confirmReset ? 'Tap again to erase all stars & unlocks' : 'Reset saved progress'}
+            {confirmReset ? 'Tap again to erase all stars, coins & unlocks' : 'Reset saved progress'}
           </button>
 
           <button

@@ -1,4 +1,4 @@
-import { Plane, Star } from 'lucide-react';
+import { Check, Coins, Plane, Star, Trophy } from 'lucide-react';
 import { AIRPORTS } from '../game/airports';
 import type { AirportStage, StageResult } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
@@ -37,7 +37,9 @@ export function ResultModal({
                 : 'linear-gradient(135deg, #ef2c56, #b91c40)',
             }}
           >
-            <span className="ticket-header-left">Stage {airport.stage} of 12</span>
+            <span className="ticket-header-left">
+              Stage {airport.stage} of {AIRPORTS.length}
+            </span>
             <span className="ticket-header-right">
               {airport.flag} {airport.city}
             </span>
@@ -45,11 +47,11 @@ export function ResultModal({
 
           <div className="ticket-body">
             {result.won ? (
-              <div className="star-row" style={{ marginBottom: 12 }}>
-                {[1, 2, 3].map((s) => (
+              <div className="star-row" style={{ marginBottom: 10, gap: 5 }}>
+                {[1, 2, 3, 4, 5].map((s) => (
                   <Star
                     key={s}
-                    size={42}
+                    size={32}
                     fill={result.stars >= s ? '#ffbf21' : '#e0d8ee'}
                     color={result.stars >= s ? '#d98f00' : '#cfc6e0'}
                     strokeWidth={1.6}
@@ -57,25 +59,39 @@ export function ResultModal({
                 ))}
               </div>
             ) : (
-              <div style={{ marginBottom: 14 }}>
+              <div style={{ marginBottom: 12 }}>
                 <BoardingPasses passesLeft={0} rippingIndex={null} size="lg" />
               </div>
             )}
 
             <h2 className="ticket-title">
               {result.won
-                ? result.stars === 3
-                  ? 'Perfect flight!'
-                  : 'Stage cleared!'
+                ? result.stars === 5
+                  ? 'Flawless 5★ Legend!'
+                  : result.stars >= 4
+                    ? 'Awesome flight!'
+                    : 'Stage cleared!'
                 : 'All 3 boarding passes shredded!'}
             </h2>
-            <p className="ticket-subtitle">
+            <p className="ticket-subtitle" style={{ marginBottom: 8 }}>
               {result.won
                 ? result.newUnlock && nextAirport
                   ? `Unlocked ${nextAirport.flag} ${nextAirport.city}!`
-                  : 'Every passenger is happy.'
-                : 'Wrong bags hit the wrong belts. Ready for another run?'}
+                  : 'Ready for your next destination?'
+                : 'Wrong bags hit the wrong belts. One more run?'}
             </p>
+
+            {/* Rewards chips */}
+            <div className="reward-chip-row">
+              <span className="reward-chip coins">
+                <Coins size={14} /> +{result.coinsEarned} coins
+              </span>
+              {result.newRecord && (
+                <span className="reward-chip record">
+                  <Trophy size={13} /> New Record!
+                </span>
+              )}
+            </div>
 
             <div className="stats-grid">
               <div className="stat-tile">
@@ -93,6 +109,20 @@ export function ResultModal({
                 <span className="stat-label">Best chain</span>
               </div>
             </div>
+
+            {result.won && (
+              <div className="star-checklist">
+                <span className={result.breakdown.passesStars === 3 ? 'met' : ''}>
+                  {result.breakdown.passesStars === 3 && <Check size={12} />} {result.breakdown.passesStars}/3 Passes
+                </span>
+                <span className={result.breakdown.scoreStar ? 'met' : ''}>
+                  {result.breakdown.scoreStar && <Check size={12} />} {result.targetScore} pts
+                </span>
+                <span className={result.breakdown.chainStar ? 'met' : ''}>
+                  {result.breakdown.chainStar && <Check size={12} />} ×{result.targetChain} chain
+                </span>
+              </div>
+            )}
 
             <div className="ticket-divider" />
 
@@ -121,7 +151,7 @@ export function ResultModal({
 
             <div className="modal-btn-row">
               <button className="toy-btn toy-btn-soft" onClick={result.won ? onRetry : onHome}>
-                {result.won ? 'Replay' : 'Home'}
+                {result.won ? 'Replay' : 'Globe'}
               </button>
               <button className="toy-btn toy-btn-soft" onClick={onMap}>
                 Airport map

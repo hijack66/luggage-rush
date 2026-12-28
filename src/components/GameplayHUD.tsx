@@ -1,4 +1,4 @@
-import { Pause, Plane, ShieldAlert } from 'lucide-react';
+import { Flame, Pause, Plane, ShieldAlert, Zap } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
 import { ShapeBadge } from './ShapeBadge';
@@ -21,20 +21,34 @@ export function GameplayHUD({
   onRejectContraband,
 }: GameplayHUDProps) {
   return (
-    <div className="ui-layer">
+    <div className={`ui-layer ${hud.feverActive ? 'fever-glow' : ''}`}>
       {/* Top Bar */}
       <div className="hud-topbar">
         <div className="hud-pill passes-pill">
           <BoardingPasses passesLeft={hud.passesLeft} rippingIndex={hud.rippingPassIndex} />
         </div>
 
-        <div className="hud-pill score-pill">
+        <div className={`hud-pill score-pill ${hud.feverActive ? 'score-fever' : ''}`}>
           <div className="score-row">
             <span className="score-val">{hud.score}</span>
-            {hud.chain >= 2 && <span className="chain-chip">×{hud.chain}</span>}
+            {hud.feverActive ? (
+              <span className="chain-chip fever">
+                <Flame size={11} /> ×{hud.chain} 2×
+              </span>
+            ) : (
+              hud.chain >= 2 && <span className="chain-chip">×{hud.chain}</span>
+            )}
+            {hud.finalRushActive && (
+              <span className="chain-chip rush">
+                <Zap size={10} /> RUSH
+              </span>
+            )}
           </div>
           <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.round(hud.progress * 100)}%` }} />
+            <div
+              className={`progress-fill ${hud.finalRushActive ? 'rush-fill' : ''}`}
+              style={{ width: `${Math.round(hud.progress * 100)}%` }}
+            />
             <span
               className="progress-plane"
               style={{ left: `${Math.max(4, Math.min(96, hud.progress * 100))}%` }}
@@ -44,17 +58,12 @@ export function GameplayHUD({
           </div>
         </div>
 
-        <button
-          id="btn-pause"
-          className="pause-btn"
-          onClick={onPause}
-          aria-label="Pause game"
-        >
+        <button id="btn-pause" className="pause-btn" onClick={onPause} aria-label="Pause game">
           <Pause size={20} fill="currentColor" />
         </button>
       </div>
 
-      {/* Clickable 2D City+Flag Belt Signs */}
+      {/* Clickable City+Flag Belt Signs */}
       {isInteractive && (
         <div className="bag-tags-layer">
           {hud.beltSigns.map((sign) => (
@@ -67,7 +76,12 @@ export function GameplayHUD({
                 top: sign.y,
                 ...(sign.side === 'left'
                   ? { left: Math.max(10, sign.x - 52) }
-                  : { right: Math.max(10, (typeof window !== 'undefined' ? window.innerWidth : 420) - sign.x - 52) }),
+                  : {
+                      right: Math.max(
+                        10,
+                        (typeof window !== 'undefined' ? window.innerWidth : 420) - sign.x - 52,
+                      ),
+                    }),
                 background: sign.color,
                 color: sign.textColor,
               }}
@@ -100,9 +114,7 @@ export function GameplayHUD({
                 transform: `translate(-50%, -100%) scale(${tag.scale})`,
               }}
             >
-              {tag.special === 'vip' && (
-                <span className="tag-special-badge vip">★ VIP 2×</span>
-              )}
+              {tag.special === 'vip' && <span className="tag-special-badge vip">★ VIP 2×</span>}
               {tag.special === 'fragile' && (
                 <span className="tag-special-badge fragile">FRAGILE +50</span>
               )}
@@ -143,8 +155,12 @@ export function GameplayHUD({
         })}
       </div>
 
-      {/* Center Countdown Banner */}
-      {hud.bannerText && <div className="center-banner">{hud.bannerText}</div>}
+      {/* Center Countdown / Fever / Final Rush Banner */}
+      {hud.bannerText && (
+        <div className={`center-banner ${hud.bannerTone ? `tone-${hud.bannerTone}` : ''}`}>
+          {hud.bannerText}
+        </div>
+      )}
 
       {/* Floating Score & Chain Popups */}
       {hud.popups.map((p) => (

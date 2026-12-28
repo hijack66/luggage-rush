@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { getSkinById } from './skins';
 import type { BagModelKind, SpecialKind } from './types';
 
 // Crisp 3-step toon shading gradient map so luggage looks like vibrant illustrated cel-shaded art!
@@ -45,16 +46,6 @@ export interface BagVisualHandle {
   halo?: THREE.Mesh;
   bodyMeshes: THREE.Mesh[];
 }
-
-// Directly inspired by the user's vibrant blue, purple, orange illustrated suitcases!
-const ILLUSTRATED_PALETTES = [
-  { main: '#3b7cff', rib: '#1e50c9', accent: '#ff6d1f', handle: '#2f2559', spec: '#8dc0ff' }, // Cobalt Blue + Orange latch
-  { main: '#8b46f5', rib: '#5e23ba', accent: '#ffcf2e', handle: '#5929b8', spec: '#c99eff' }, // Vivid Purple + Lavender sheen
-  { main: '#ff7f1f', rib: '#d95308', accent: '#ffdf38', handle: '#ff6200', spec: '#ffc166' }, // Tangerine Orange + Yellow
-  { main: '#ff4287', rib: '#c81d60', accent: '#43e0c6', handle: '#342254', spec: '#ff9ec2' }, // Berry Pink + Mint
-  { main: '#16c99b', rib: '#0b9170', accent: '#ff6d1f', handle: '#283655', spec: '#80f5d4' }, // Tropical Mint + Coral
-  { main: '#ffbe1a', rib: '#d48d00', accent: '#8b46f5', handle: '#2a1f4d', spec: '#ffe78a' }, // Sunny Gold + Purple
-];
 
 const PET_STYLES = [
   {
@@ -103,10 +94,12 @@ export function buildLuggageModel(
   kind: BagModelKind,
   _tintColor: string,
   special: SpecialKind,
+  skinId = 'classic',
 ): BagVisualHandle {
   const group = new THREE.Group();
   const bodyMeshes: THREE.Mesh[] = [];
-  const pal = ILLUSTRATED_PALETTES[Math.floor(Math.random() * ILLUSTRATED_PALETTES.length)];
+  const skin = getSkinById(skinId);
+  const pal = skin.palettes[Math.floor(Math.random() * skin.palettes.length)];
 
   const mainColor =
     special === 'contraband'

@@ -1,4 +1,4 @@
-import { SPECIAL_DESCRIPTIONS } from '../game/airports';
+import { AIRPORTS, SPECIAL_DESCRIPTIONS } from '../game/airports';
 import type { AirportStage } from '../game/types';
 import { ShapeBadge } from './ShapeBadge';
 
@@ -24,7 +24,9 @@ export function BriefingModal({
           className="ticket-header"
           style={{ background: `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})` }}
         >
-          <span className="ticket-header-left">Stage {airport.stage} of 12</span>
+          <span className="ticket-header-left">
+            Stage {airport.stage} of {AIRPORTS.length}
+          </span>
           <span className="ticket-header-right">
             {airport.flag} {airport.city}
           </span>
@@ -36,7 +38,9 @@ export function BriefingModal({
             {airport.country} · {airport.airportName}
           </p>
           <p className="ticket-copy">
-            Watch the floating tag above each bag, then tap the matching belt—or drag the bag straight there!
+            Watch the floating tag above each bag and sort fast! Hit <strong>×5</strong> for{' '}
+            <strong>FEVER 2×</strong>. Goals: <strong>{airport.targetScore}</strong> pts &amp;{' '}
+            <strong>×{airport.targetChain}</strong> chain for all <strong>5★</strong>.
           </p>
 
           <div className="ticket-divider" />
@@ -82,7 +86,7 @@ export function BriefingModal({
             style={{ width: '100%', marginTop: 9, padding: '11px 18px', fontSize: '0.94rem' }}
             onClick={onBack}
           >
-            Back to airport map
+            Back to globe
           </button>
         </div>
       </div>

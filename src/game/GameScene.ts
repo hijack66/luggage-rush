@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRPORTS, TITLE_SHOWCASE_BELTS } from './airports';
+import { AIRPORTS } from './airports';
 import { audio } from './audio';
 import { buildLandmark } from './landmarks';
 import { type BagVisualHandle, buildLuggageModel } from './luggageModels';
@@ -7,7 +7,6 @@ import type {
   AirportStage,
   BagModelKind,
   DestinationBelt,
-  Difficulty,
   FloatingPopup,
   GameplayPhase,
   HudSnapshot,
@@ -186,10 +185,11 @@ export class GameScene {
   private nextBagId = 1;
   private nextPopupId = 1;
 
+  private mainRailGoldMat!: THREE.MeshStandardMaterial;
   private mode: 'showcase' | 'gameplay' = 'showcase';
   private phase: GameplayPhase = 'briefing';
   private stage: AirportStage = AIRPORTS[0];
-  private difficulty: Difficulty = 'normal';
+  private skinId = 'classic';
   private reduceMotion = false;
 
   // Simulation state
@@ -202,9 +202,14 @@ export class GameScene {
   private spawnedCount = 0;
   private processedCount = 0;
   private sortedCorrect = 0;
+  private feverActive = false;
+  private finalRushActive = false;
+  private coinsEarned = 0;
   private spawnTimer = 0;
   private countdownTimer = 0;
   private bannerText: string | null = null;
+  private bannerTone: 'normal' | 'fever' | 'rush' = 'normal';
+  private bannerClearTimer = 0;
   private shakeTime = 0;
   private shakeMag = 0;
   private elapsed = 0;
@@ -320,7 +325,14 @@ export class GameScene {
 
     // Gold/cream belt side rails
     const railMat = new THREE.MeshStandardMaterial({ color: '#f7f3e8', roughness: 0.45 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#f5a623', roughness: 0.35, metalness: 0.25 });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: '#f5a623',
+      roughness: 0.35,
+      metalness: 0.25,
+      emissive: '#000000',
+      emissiveIntensity: 0,
+    });
+    this.mainRailGoldMat = trimMat;
     [-1.28, 1.28].forEach((rx) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 14), railMat);
       rail.position.set(rx, 0.24, -1.2);
@@ -552,9 +564,9 @@ export class GameScene {
     this.worldRoot.add(this.planeShadow);
   }
 
-  public setSettings(difficulty: Difficulty, reduceMotion: boolean): void {
-    this.difficulty = difficulty;
+  public setSettings(reduceMotion: boolean, skinId = this.skinId): void {
     this.reduceMotion = reduceMotion;
+    this.skinId = skinId;
   }
 
   public configureStage(stage: AirportStage, mode: 'showcase' | 'gameplay'): void {
@@ -580,9 +592,7 @@ export class GameScene {
     this.landmarkObj.scale.setScalar(1.02);
     this.worldRoot.add(this.landmarkObj);
 
-    // Rebuild side belts (showcase always displays 4 lively belts like the video!)
-    const belts = mode === 'showcase' ? TITLE_SHOWCASE_BELTS : stage.belts;
-    this.rebuildSideBelts(belts);
+    this.rebuildSideBelts(stage.belts);
 
     // Reset simulation counters
     this.score = 0;
@@ -594,16 +604,14 @@ export class GameScene {
     this.spawnedCount = 0;
     this.processedCount = 0;
     this.sortedCorrect = 0;
-    this.spawnTimer = mode === 'showcase' ? 0.3 : 0.7;
+    this.feverActive = false;
+    this.finalRushActive = false;
+    this.coinsEarned = 0;
+    this.spawnTimer = 0.7;
     this.bannerText = null;
+    this.bannerTone = 'normal';
+    this.bannerClearTimer = 0;
     this.phase = mode === 'showcase' ? 'active' : 'briefing';
-
-    if (mode === 'showcase') {
-      // Seed 2 cute showcase bags right away so the Title Screen looks alive on frame 1!
-      this.spawnShowcaseBag(TITLE_SHOWCASE_BELTS[0], 'golf', -0.4);
-      this.spawnShowcaseBag(TITLE_SHOWCASE_BELTS[3], 'gift', 2.0);
-      this.spawnShowcaseBag(TITLE_SHOWCASE_BELTS[2], 'cat', -2.4);
-    }
 
     this.resize();
     this.emitHud();
@@ -730,14 +738,7 @@ export class GameScene {
     this.rejectBag(bag);
   }
 
-  private getDifficultyMultipliers(): { speed: number; spawn: number } {
-    if (this.difficulty === 'chill') return { speed: 0.78, spawn: 1.28 };
-    if (this.difficulty === 'rush') return { speed: 1.25, spawn: 0.8 };
-    return { speed: 1, spawn: 1 };
-  }
-
   private getActiveBag(): ActiveBag | null {
-    // Pick the furthest-down riding bag (highest z)
     let best: ActiveBag | null = null;
     for (const b of this.bags) {
       if (b.state !== 'riding') continue;
@@ -754,64 +755,31 @@ export class GameScene {
     this.draggingBag = null;
   }
 
-  private spawnShowcaseBag(belt: DestinationBelt, modelKind: BagModelKind, zPos: number): void {
-    const visual = buildLuggageModel(modelKind, belt.color, 'normal');
-    visual.group.position.set(0, 0.3, zPos);
-    this.bagsGroup.add(visual.group);
-    this.bags.push({
-      id: this.nextBagId++,
-      beltId: belt.id,
-      city: belt.city,
-      flag: belt.flag,
-      color: belt.color,
-      textColor: belt.textColor,
-      shape: belt.shape,
-      special: 'normal',
-      revealed: true,
-      visual,
-      z: zPos,
-      x: 0,
-      y: 0.3,
-      state: 'riding',
-      sortT: 0,
-      sortStartX: 0,
-      sortStartZ: zPos,
-      bobPhase: Math.random() * Math.PI * 2,
-      vipTimer: 0,
-      vipMax: 1,
-      modelKind,
-    });
-  }
-
   private spawnGameplayBag(): void {
     const belts = this.stage.belts;
-    // Choose belt with variety (avoid repeating exact same belt 3 times)
     let belt = belts[Math.floor(Math.random() * belts.length)];
     if (belt.id === this.lastBagBeltId && belts.length > 1 && Math.random() < 0.7) {
       belt = belts[Math.floor(Math.random() * belts.length)];
     }
     this.lastBagBeltId = belt.id;
 
-    // Choose special bag type from stage's pool
     let special: SpecialKind = 'normal';
     const pool = this.stage.specialPool.filter((p) => p !== 'normal');
     if (pool.length > 0) {
-      // Guarantee introduced special shows up early so player learns it right away!
       if (this.stage.introduces && this.spawnedCount === 2) {
         special = this.stage.introduces;
-      } else if (this.spawnedCount >= 1 && Math.random() < 0.34) {
+      } else if (this.spawnedCount >= 1 && Math.random() < (this.finalRushActive ? 0.42 : 0.34)) {
         special = pool[Math.floor(Math.random() * pool.length)];
       }
     }
 
     const modelKind = BAG_MODELS[Math.floor(Math.random() * BAG_MODELS.length)];
-    const visual = buildLuggageModel(modelKind, belt.color, special);
+    const visual = buildLuggageModel(modelKind, belt.color, special, this.skinId);
     visual.group.position.set(0, 0.3, this.spawnZ);
     this.bagsGroup.add(visual.group);
 
     this.spawnedCount++;
-    const mult = this.getDifficultyMultipliers();
-    const vipMax = 4.6 / mult.speed;
+    const vipMax = this.finalRushActive ? 3.8 : 4.6;
 
     this.bags.push({
       id: this.nextBagId++,
@@ -870,9 +838,30 @@ export class GameScene {
           sub = 'Safe! +50';
           col = '#0ea5e9';
         }
+
+        // Hit ×5 chain -> trigger FEVER MODE (2x points + glowing gold belt!)
+        if (!this.feverActive && this.chain >= 5) {
+          this.feverActive = true;
+          this.bannerText = 'FEVER ×2!';
+          this.bannerTone = 'fever';
+          this.bannerClearTimer = 1.35;
+          this.spawnParticles(bag.x, 1.4, bag.z, '#ffcf2e', 16);
+          try { navigator.vibrate?.([20, 30, 35]); } catch { /* noop */ }
+        } else {
+          try { navigator.vibrate?.(14); } catch { /* noop */ }
+        }
+
+        if (this.feverActive) {
+          pts *= 2;
+          label = `+${pts}`;
+          sub = sub ? `FEVER · ${sub}` : 'FEVER 2×!';
+          col = '#f59e0b';
+        }
+
+        this.coinsEarned += this.feverActive ? 10 : bag.special === 'vip' || bag.special === 'fragile' ? 8 : 5;
         this.score += pts;
-        audio.playCorrect(this.chain, bag.special === 'vip');
-        this.spawnParticles(bag.x, 0.85, bag.z, belt.def.color, 10);
+        audio.playCorrect(this.chain, bag.special === 'vip' || this.feverActive);
+        this.spawnParticles(bag.x, 0.85, bag.z, this.feverActive ? '#ffcf2e' : belt.def.color, 10);
         this.addPopup(bag.x, 1.85, bag.z, label, col, sub);
       } else {
         belt.pulseWrong = 0.65;
@@ -883,7 +872,21 @@ export class GameScene {
         );
       }
       this.processedCount++;
+      this.maybeTriggerFinalRush();
       this.checkStageOutcome();
+    }
+  }
+
+  private maybeTriggerFinalRush(): void {
+    if (this.finalRushActive || this.passesLeft <= 0) return;
+    const threshold = Math.floor(this.stage.totalBags * 0.72);
+    if (this.processedCount >= threshold && this.processedCount < this.stage.totalBags) {
+      this.finalRushActive = true;
+      this.bannerText = 'FINAL RUSH!';
+      this.bannerTone = 'rush';
+      this.bannerClearTimer = 1.4;
+      audio.playWhoosh();
+      try { navigator.vibrate?.([25, 25, 40]); } catch { /* noop */ }
     }
   }
 
@@ -897,22 +900,34 @@ export class GameScene {
     this.chain++;
     this.bestChain = Math.max(this.bestChain, this.chain);
     this.sortedCorrect++;
-    const pts = 120 + Math.min(60, (this.chain - 1) * 10);
+    let pts = 120 + Math.min(60, (this.chain - 1) * 10);
+    if (!this.feverActive && this.chain >= 5) {
+      this.feverActive = true;
+      this.bannerText = 'FEVER ×2!';
+      this.bannerTone = 'fever';
+      this.bannerClearTimer = 1.35;
+    }
+    if (this.feverActive) pts *= 2;
+    this.coinsEarned += this.feverActive ? 12 : 8;
     this.score += pts;
     audio.playRejectGood();
+    try { navigator.vibrate?.(18); } catch { /* noop */ }
     this.spawnParticles(bag.x, 0.9, bag.z, '#10b981', 12);
-    this.addPopup(bag.x, 1.9, bag.z, `+${pts}`, '#10b981', 'Blocked!');
+    this.addPopup(bag.x, 1.9, bag.z, `+${pts}`, '#10b981', this.feverActive ? 'FEVER Blocked!' : 'Blocked!');
     this.processedCount++;
+    this.maybeTriggerFinalRush();
     this.checkStageOutcome();
   }
 
   private burnBoardingPass(x: number, z: number, reason: string): void {
     this.chain = 0;
+    this.feverActive = false;
     if (this.passesLeft <= 0) return;
     this.passesLeft--;
     this.rippingPassIndex = this.passesLeft;
     this.ripClearTimer = 0.95;
     audio.playPaperRip();
+    try { navigator.vibrate?.([60, 30, 80]); } catch { /* noop */ }
     this.shakeTime = this.reduceMotion ? 0 : 0.3;
     this.shakeMag = 0.24;
     this.spawnParticles(x, 0.9, z, '#ef2c56', 14);
@@ -928,11 +943,16 @@ export class GameScene {
       this.callbacks.onStageComplete({
         won: false,
         score: this.score,
+        targetScore: this.stage.targetScore,
+        targetChain: this.stage.targetChain,
         correct: this.sortedCorrect,
         total: this.stage.totalBags,
         bestChain: this.bestChain,
         passesLeft: 0,
         stars: 0,
+        breakdown: { passesStars: 0, scoreStar: false, chainStar: false },
+        coinsEarned: Math.max(5, Math.floor(this.coinsEarned * 0.4)),
+        newRecord: false,
         newUnlock: false,
       });
       this.emitHud();
@@ -943,15 +963,27 @@ export class GameScene {
       this.phase = 'won';
       audio.setMusicMode('ambient');
       audio.playWin();
-      this.spawnParticles(0, 2.0, 1.0, '#ffd036', 22);
+      this.spawnParticles(0, 2.0, 1.0, '#ffd036', 26);
+
+      const passesStars = Math.max(1, Math.min(3, this.passesLeft));
+      const scoreStar = this.score >= this.stage.targetScore;
+      const chainStar = this.bestChain >= this.stage.targetChain;
+      const stars = Math.min(5, passesStars + (scoreStar ? 1 : 0) + (chainStar ? 1 : 0));
+      const clearCoins = 40 + this.coinsEarned + (stars === 5 ? 50 : 0);
+
       this.callbacks.onStageComplete({
         won: true,
         score: this.score,
+        targetScore: this.stage.targetScore,
+        targetChain: this.stage.targetChain,
         correct: this.sortedCorrect,
         total: this.stage.totalBags,
         bestChain: this.bestChain,
         passesLeft: this.passesLeft,
-        stars: Math.max(1, Math.min(3, this.passesLeft)),
+        stars,
+        breakdown: { passesStars, scoreStar, chainStar },
+        coinsEarned: clearCoins,
+        newRecord: false,
         newUnlock: false,
       });
       this.emitHud();
@@ -1171,8 +1203,25 @@ export class GameScene {
 
     // Spin fan & scroll belts even during briefing for cozy living world!
     const beltMoving = this.phase !== 'paused';
-    const mult = this.getDifficultyMultipliers();
-    const speed = (this.mode === 'showcase' ? 1.55 : this.stage.beltSpeed * mult.speed);
+    const rushBoost = this.finalRushActive ? 1.24 : 1.0;
+    const speed = this.stage.beltSpeed * rushBoost;
+
+    // Pulse golden side rails during FEVER mode or FINAL RUSH!
+    if (this.feverActive || this.finalRushActive) {
+      const pulse = 0.45 + Math.sin(this.elapsed * 12) * 0.35;
+      this.mainRailGoldMat.emissive.set(this.feverActive ? '#ffbf21' : '#ff5a29');
+      this.mainRailGoldMat.emissiveIntensity = pulse;
+    } else {
+      this.mainRailGoldMat.emissiveIntensity = 0;
+    }
+
+    if (this.bannerClearTimer > 0) {
+      this.bannerClearTimer -= dt;
+      if (this.bannerClearTimer <= 0 && this.phase === 'active') {
+        this.bannerText = null;
+        this.bannerTone = 'normal';
+      }
+    }
 
     if (beltMoving) {
       this.emitterFan.rotation.y += dt * (this.phase === 'active' ? 6.5 : 3.2);
@@ -1265,26 +1314,20 @@ export class GameScene {
       if (this.countdownTimer <= 0) {
         this.phase = 'active';
         this.bannerText = null;
+        this.bannerTone = 'normal';
         this.spawnGameplayBag();
-        this.spawnTimer = this.stage.spawnInterval * mult.spawn;
+        this.spawnTimer = this.stage.spawnInterval;
       }
     }
 
     // Active spawning
     if (this.phase === 'active') {
       this.spawnTimer -= dt;
-      if (this.mode === 'showcase') {
-        if (this.spawnTimer <= 0 && this.bags.length < 4) {
-          const b = TITLE_SHOWCASE_BELTS[Math.floor(Math.random() * TITLE_SHOWCASE_BELTS.length)];
-          const mk = BAG_MODELS[Math.floor(Math.random() * BAG_MODELS.length)];
-          this.spawnShowcaseBag(b, mk, this.spawnZ);
-          this.spawnTimer = 1.65;
-        }
-      } else if (this.spawnTimer <= 0 && this.spawnedCount < this.stage.totalBags) {
+      if (this.spawnTimer <= 0 && this.spawnedCount < this.stage.totalBags) {
         this.spawnGameplayBag();
-        // Gentle ramp as stage progresses
-        const ramp = 1 - (this.spawnedCount / this.stage.totalBags) * 0.14;
-        this.spawnTimer = this.stage.spawnInterval * mult.spawn * ramp;
+        const ramp = 1 - (this.spawnedCount / this.stage.totalBags) * 0.16;
+        const rushGap = this.finalRushActive ? 0.78 : 1.0;
+        this.spawnTimer = this.stage.spawnInterval * ramp * rushGap;
       }
     }
 
@@ -1506,10 +1549,14 @@ export class GameScene {
       totalBags: this.stage.totalBags,
       progress:
         this.stage.totalBags > 0 ? Math.min(1, this.processedCount / this.stage.totalBags) : 0,
+      feverActive: this.feverActive,
+      finalRushActive: this.finalRushActive,
+      coinsEarnedSoFar: this.coinsEarned,
       hasContrabandOnBelt: this.bags.some(
         (b) => b.state === 'riding' && b.special === 'contraband',
       ),
       bannerText: this.bannerText,
+      bannerTone: this.bannerTone,
       tags,
       beltSigns,
       popups: this.popups.map((p) => ({

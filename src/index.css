@@ -1448,3 +1448,306 @@ button:disabled {
     font-size: 0.78rem;
   }
 }
+
+/* ==================== V2: TROLLEY TRANSITION, ZOOM, REGIONS, FEVER & SHOP ==================== */
+.icon-fab.sm {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.shop-chip {
+  cursor: pointer;
+  padding: 8px 13px;
+  transition: transform 0.12s ease;
+}
+.shop-chip:hover {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 420px) {
+  .compact-hide {
+    display: none;
+  }
+}
+
+.globe-zoom-rail {
+  position: absolute;
+  right: 14px;
+  top: 44%;
+  transform: translateY(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zoom-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: rgba(255, 253, 248, 0.92);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 #cfc6e0, 0 8px 16px rgba(18, 12, 42, 0.18);
+}
+
+.zoom-btn:active {
+  transform: translateY(2px);
+}
+
+.region-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  justify-content: space-between;
+}
+.region-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.region-tab {
+  flex: 1;
+  padding: 6px 5px;
+  border-radius: 10px;
+  background: var(--pill-bg);
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.region-tab.active {
+  background: #221d36;
+  color: #fff;
+}
+
+/* Airport Trolley Loading Transition (replaces 4-color stripe wipe) */
+.trolley-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: linear-gradient(180deg, #1cc79d 0%, #0f8b75 100%);
+  overflow: hidden;
+  animation: trolleyFade 1.08s ease forwards;
+  pointer-events: none;
+}
+
+.trolley-lane {
+  width: 100%;
+  overflow: hidden;
+  padding: 8px 0;
+  border-top: 3px dashed rgba(255, 255, 255, 0.25);
+  border-bottom: 3px dashed rgba(255, 255, 255, 0.25);
+  background: rgba(15, 58, 52, 0.22);
+}
+
+.trolley-track {
+  display: flex;
+  align-items: flex-end;
+  gap: 36px;
+  width: max-content;
+}
+
+.trolley-track.move-right {
+  animation: rollRight 1.08s linear forwards;
+}
+
+.trolley-track.move-left {
+  animation: rollLeft 1.08s linear forwards;
+}
+
+.trolley-label-pill {
+  background: #fffdf8;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  padding: 10px 22px;
+  border-radius: 999px;
+  box-shadow: 0 6px 0 #d5cce6, 0 12px 24px rgba(10, 20, 30, 0.25);
+}
+
+@keyframes trolleyFade {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rollRight {
+  from {
+    transform: translateX(-55%);
+  }
+  to {
+    transform: translateX(35%);
+  }
+}
+
+@keyframes rollLeft {
+  from {
+    transform: translateX(35%);
+  }
+  to {
+    transform: translateX(-55%);
+  }
+}
+
+/* Fever & Final Rush HUD polish */
+.fever-glow {
+  box-shadow: inset 0 0 0 5px rgba(255, 207, 46, 0.72), inset 0 0 42px rgba(255, 191, 33, 0.35);
+}
+
+.score-fever {
+  box-shadow: 0 0 0 3px #ffcf2e, 0 8px 24px rgba(245, 158, 11, 0.42);
+}
+
+.chain-chip.fever {
+  background: linear-gradient(90deg, #ff6d1f, #ffcf2e);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chain-chip.rush {
+  background: #ef2c56;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  animation: alarmPulse 0.55s ease-in-out infinite;
+}
+
+.progress-fill.rush-fill {
+  background: linear-gradient(90deg, #ff6d1f 0%, #ef2c56 100%);
+}
+
+.center-banner.tone-fever {
+  color: #ffcf2e;
+  text-shadow: 0 5px 0 #c9500a, 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.center-banner.tone-rush {
+  color: #fff;
+  text-shadow: 0 5px 0 #b91c40, 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+
+/* 5-Star Rewards & Checklist */
+.reward-chip-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.reward-chip.coins {
+  background: #fff3c4;
+  color: #9c6500;
+}
+
+.reward-chip.record {
+  background: #ffe0e9;
+  color: #b91c40;
+}
+
+.star-checklist {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.star-checklist span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #efeaf8;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.star-checklist span.met {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+/* Luggage Shop Swatches */
+.skin-swatches {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.skin-swatches span {
+  width: 14px;
+  height: 26px;
+  border-radius: 6px;
+  border: 2px solid #2a1f4d;
+}
+
+.shop-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.shop-action-btn.equipped {
+  background: #14b885;
+  color: #fff;
+}
+
+.shop-action-btn.owned {
+  background: #221d36;
+  color: #fff;
+}
+
+.shop-action-btn.buy {
+  background: #ffcf2e;
+  color: #221d36;
+  box-shadow: 0 3px 0 #c98c04;
+}
+
+.shop-action-btn.locked {
+  background: #e2daee;
+  color: #847a99;
+}

@@ -5,11 +5,13 @@ import { GlobeScreen } from './components/GlobeScreen';
 import { PauseModal } from './components/PauseModal';
 import { ResultModal } from './components/ResultModal';
 import { SettingsModal } from './components/SettingsModal';
-import { StripeWipe } from './components/StripeWipe';
+import { ShopModal } from './components/ShopModal';
 import { StudioIntro } from './components/StudioIntro';
+import { TrolleyTransition } from './components/TrolleyTransition';
 import { AIRPORTS } from './game/airports';
 import { audio } from './game/audio';
 import { GameScene } from './game/GameScene';
+import { getSkinById } from './game/skins';
 import { createInitialSave, loadSave, persistSave, recordStageResult } from './game/storage';
 import type {
   GameplayPhase,
@@ -30,8 +32,12 @@ const EMPTY_HUD: HudSnapshot = {
   processed: 0,
   totalBags: 12,
   progress: 0,
+  feverActive: false,
+  finalRushActive: false,
+  coinsEarnedSoFar: 0,
   hasContrabandOnBelt: false,
   bannerText: null,
+  bannerTone: 'normal',
   tags: [],
   beltSigns: [],
   popups: [],
@@ -46,7 +52,10 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot>(EMPTY_HUD);
   const [result, setResult] = useState<StageResult | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [wipeActive, setWipeActive] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [transitionActive, setTransitionActive] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState<string>('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const gameSceneRef = useRef<GameScene | null>(null);
@@ -61,7 +70,23 @@ export function App() {
     audio.configure(save.settings.sfxEnabled, save.settings.musicEnabled);
   }, [save.settings.sfxEnabled, save.settings.musicEnabled]);
 
-  // Mount the Three.js conveyor engine ONLY during gameplay (saves GPU, avoids duplicate WebGL contexts!)
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    audio.unlock();
+    audio.playClick();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  // Mount Three.js conveyor engine ONLY during gameplay
   useEffect(() => {
     if (screen !== 'playing' || !canvasMountRef.current) return;
     const ap = AIRPORTS[Math.max(0, selectedStageRef.current - 1)];
@@ -71,17 +96,19 @@ export function App() {
         const curStageNum = selectedStageRef.current;
         const curAp = AIRPORTS[Math.max(0, curStageNum - 1)];
         let unlockedNow = false;
+        let isRecord = false;
         setSave((prev) => {
           const updated = recordStageResult(prev, curAp.id, curStageNum, res);
           unlockedNow = updated.newUnlock;
+          isRecord = updated.newRecord;
           return updated.save;
         });
-        setResult({ ...res, newUnlock: unlockedNow });
+        setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
         setPhase(res.won ? 'won' : 'lost');
       },
     });
     gameSceneRef.current = gs;
-    gs.setSettings(saveRef.current.settings.difficulty, saveRef.current.settings.reduceMotion);
+    gs.setSettings(saveRef.current.settings.reduceMotion, saveRef.current.equippedSkin);
     gs.configureStage(ap, 'gameplay');
     return () => {
       gs.dispose();
@@ -89,21 +116,21 @@ export function App() {
     };
   }, [screen]);
 
-  // Push difficulty/motion updates into active engine
   useEffect(() => {
-    gameSceneRef.current?.setSettings(save.settings.difficulty, save.settings.reduceMotion);
-  }, [save.settings.difficulty, save.settings.reduceMotion]);
+    gameSceneRef.current?.setSettings(save.settings.reduceMotion, save.equippedSkin);
+  }, [save.settings.reduceMotion, save.equippedSkin]);
 
   const handleIntroDone = useCallback(() => {
     setScreen('globe');
   }, []);
 
-  const runWithWipe = useCallback((fn: () => void) => {
+  const runWithTrolleys = useCallback((label: string, fn: () => void) => {
     audio.unlock();
     audio.playWhoosh();
-    setWipeActive(true);
-    window.setTimeout(() => fn(), 300);
-    window.setTimeout(() => setWipeActive(false), 820);
+    setTransitionLabel(label);
+    setTransitionActive(true);
+    window.setTimeout(() => fn(), 420);
+    window.setTimeout(() => setTransitionActive(false), 1080);
   }, []);
 
   const enterAirport = useCallback(
@@ -114,22 +141,22 @@ export function App() {
       selectedStageRef.current = clamped;
       setResult(null);
       setPhase('briefing');
-      runWithWipe(() => {
+      runWithTrolleys(`Boarding ${ap.flag} ${ap.city}...`, () => {
         setScreen('playing');
         gameSceneRef.current?.configureStage(ap, 'gameplay');
       });
     },
-    [runWithWipe],
+    [runWithTrolleys],
   );
 
   const openGlobe = useCallback(() => {
-    runWithWipe(() => {
+    runWithTrolleys('Returning to world map...', () => {
       setScreen('globe');
       setPhase('briefing');
       setResult(null);
       audio.setMusicMode('ambient');
     });
-  }, [runWithWipe]);
+  }, [runWithTrolleys]);
 
   const handleStartBelt = () => {
     audio.unlock();
@@ -168,6 +195,29 @@ export function App() {
     });
   };
 
+  const handleBuyOrEquipSkin = (skinId: string) => {
+    audio.unlock();
+    const skin = getSkinById(skinId);
+    setSave((prev) => {
+      if (prev.unlockedSkins.includes(skinId)) {
+        audio.playClick();
+        const next = { ...prev, equippedSkin: skinId };
+        persistSave(next);
+        return next;
+      }
+      if (prev.coins < skin.cost) return prev;
+      audio.playWin();
+      const next = {
+        ...prev,
+        coins: prev.coins - skin.cost,
+        unlockedSkins: [...prev.unlockedSkins, skinId],
+        equippedSkin: skinId,
+      };
+      persistSave(next);
+      return next;
+    });
+  };
+
   const handleResetProgress = () => {
     audio.playPaperRip();
     const fresh = createInitialSave();
@@ -179,18 +229,25 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {/* NMB Studios — Never Met Before Intro */}
       {screen === 'intro' && <StudioIntro onDone={handleIntroDone} />}
 
-      {/* First Screen: Interactive 3D Luggage & Backpack World Globe */}
       {screen === 'globe' && (
         <GlobeScreen
           selectedStage={selectedStage}
           unlockedStage={save.unlockedStage}
+          coins={save.coins}
+          equippedSkin={save.equippedSkin}
           stageRecords={save.stages}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
           onSelectStage={setSelectedStage}
           onFly={enterAirport}
           onQuickStart={() => enterAirport(save.unlockedStage)}
+          onOpenShop={() => {
+            audio.unlock();
+            audio.playClick();
+            setShopOpen(true);
+          }}
           onOpenSettings={() => {
             audio.unlock();
             audio.playClick();
@@ -199,7 +256,6 @@ export function App() {
         />
       )}
 
-      {/* Active Gameplay Scene, HUD & Modals */}
       {screen === 'playing' && (
         <>
           <div ref={canvasMountRef} className="scene-layer" />
@@ -255,7 +311,19 @@ export function App() {
         </>
       )}
 
-      {/* Settings Modal */}
+      {shopOpen && (
+        <ShopModal
+          coins={save.coins}
+          unlockedSkins={save.unlockedSkins}
+          equippedSkin={save.equippedSkin}
+          onBuyOrEquip={handleBuyOrEquipSkin}
+          onClose={() => {
+            audio.playClick();
+            setShopOpen(false);
+          }}
+        />
+      )}
+
       {settingsOpen && (
         <SettingsModal
           settings={save.settings}
@@ -268,8 +336,7 @@ export function App() {
         />
       )}
 
-      {/* 4-Color Stripe Wipe Transition */}
-      <StripeWipe active={wipeActive} />
+      <TrolleyTransition active={transitionActive} label={transitionLabel} />
     </div>
   );
 }

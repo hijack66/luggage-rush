@@ -16,15 +16,24 @@ export type BagModelKind =
   | 'surfboard'
   | 'duffel';
 
-export type Difficulty = 'chill' | 'normal' | 'rush';
+export type RegionId =
+  | 'middle-east'
+  | 'africa'
+  | 'europe'
+  | 'americas'
+  | 'asia-pacific';
 
-export type GameScreen =
-  | 'intro'
-  | 'title'
-  | 'globe'
-  | 'playing';
+export type GameScreen = 'intro' | 'globe' | 'playing';
 
 export type GameplayPhase = 'briefing' | 'countdown' | 'active' | 'paused' | 'won' | 'lost';
+
+export interface RegionInfo {
+  id: RegionId;
+  label: string;
+  flag: string;
+  startStage: number;
+  endStage: number;
+}
 
 export interface DestinationBelt {
   id: string;
@@ -35,7 +44,7 @@ export interface DestinationBelt {
   textColor: string;
   shape: ShapeKind;
   side: 'left' | 'right';
-  row: number; // 0 = top row, 1 = middle, 2 = bottom
+  row: number;
 }
 
 export interface AirportTheme {
@@ -64,8 +73,9 @@ export type LandmarkKind =
   | 'tokyotower';
 
 export interface AirportStage {
-  stage: number; // 1..12
+  stage: number; // 1..30
   id: string;
+  region: RegionId;
   city: string;
   country: string;
   flag: string;
@@ -73,8 +83,10 @@ export interface AirportStage {
   lat: number;
   lon: number;
   totalBags: number;
-  beltSpeed: number; // units per second at normal difficulty
-  spawnInterval: number; // seconds between spawns at normal difficulty
+  beltSpeed: number;
+  spawnInterval: number;
+  targetScore: number;
+  targetChain: number;
   landmark: LandmarkKind;
   theme: AirportTheme;
   belts: DestinationBelt[];
@@ -85,19 +97,21 @@ export interface AirportStage {
 export interface Settings {
   sfxEnabled: boolean;
   musicEnabled: boolean;
-  difficulty: Difficulty;
   colorblindShapes: boolean;
   reduceMotion: boolean;
 }
 
 export interface StageRecord {
-  stars: number; // 0..3
+  stars: number; // 0..5
   bestScore: number;
   bestChain: number;
 }
 
 export interface SaveData {
-  unlockedStage: number; // 1..12 (1 = Tehran unlocked initially)
+  unlockedStage: number; // 1..30
+  coins: number;
+  unlockedSkins: string[];
+  equippedSkin: string;
   stages: Record<string, StageRecord>;
   settings: Settings;
 }
@@ -116,7 +130,7 @@ export interface ProjectedBagTag {
   shape: ShapeKind;
   special: SpecialKind;
   revealed: boolean;
-  vipProgress: number; // 0..1 remaining time ratio
+  vipProgress: number;
   bobPhase: number;
   rejectHint: boolean;
   isDragging: boolean;
@@ -147,7 +161,7 @@ export interface ProjectedGlobePin {
   flag: string;
   x: number;
   y: number;
-  visible: boolean; // facing camera
+  visible: boolean;
   locked: boolean;
   selected: boolean;
   stars: number;
@@ -166,27 +180,42 @@ export interface HudSnapshot {
   score: number;
   chain: number;
   bestChain: number;
-  passesLeft: number; // 0..3 boarding passes
+  passesLeft: number; // 0..3
   rippingPassIndex: number | null;
   sortedCorrect: number;
   processed: number;
   totalBags: number;
-  progress: number; // 0..1
+  progress: number;
+  feverActive: boolean;
+  finalRushActive: boolean;
+  coinsEarnedSoFar: number;
   hasContrabandOnBelt: boolean;
   bannerText: string | null;
+  bannerTone?: 'normal' | 'fever' | 'rush';
   tags: ProjectedBagTag[];
   beltSigns: ProjectedBeltSign[];
   popups: FloatingPopup[];
   beltCount: number;
 }
 
+export interface StarBreakdown {
+  passesStars: number; // 0..3
+  scoreStar: boolean;
+  chainStar: boolean;
+}
+
 export interface StageResult {
   won: boolean;
   score: number;
+  targetScore: number;
+  targetChain: number;
   correct: number;
   total: number;
   bestChain: number;
   passesLeft: number;
-  stars: number;
+  stars: number; // 0..5
+  breakdown: StarBreakdown;
+  coinsEarned: number;
+  newRecord: boolean;
   newUnlock: boolean;
 }

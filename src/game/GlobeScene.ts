@@ -1,68 +1,24 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AIRPORTS } from './airports';
 import { audio } from './audio';
+import { buildLandmark } from './landmarks';
+import { getSkinById } from './skins';
 import type { AirportStage, ProjectedGlobePin, StageRecord } from './types';
 import { isLand, latLonToVec3Array } from './worldData';
 
-const GLOBE_RADIUS = 2.16;
+const GLOBE_RADIUS = 2.18;
 
 export interface GlobeSceneCallbacks {
   onPinsUpdate: (pins: ProjectedGlobePin[]) => void;
 }
 
-interface MiniBagItem {
-  group: THREE.Group;
+interface ParticleState {
   normal: THREE.Vector3;
-  baseRadius: number;
+  basePos: THREE.Vector3;
+  baseQuat: THREE.Quaternion;
   pop: number;
   vel: number;
   phase: number;
-  tiltSeed: number;
-}
-
-const BAG_COLORS = [
-  '#3b7cff', // cobalt blue
-  '#8b46f5', // vivid purple
-  '#ff7f1f', // tangerine orange
-  '#ff4287', // berry pink
-  '#16c99b', // tropical mint
-  '#ffcf2e', // sunny yellow
-  '#ff5a5f', // coral red
-  '#22b8cf', // bright aqua
-];
-
-const ACCENT_COLORS = ['#fffaf0', '#ffcf2e', '#ff6d1f', '#8dc0ff', '#ff9ec2', '#72efdd'];
-
-let cachedToon: THREE.DataTexture | null = null;
-function getToonGrad(): THREE.DataTexture {
-  if (cachedToon) return cachedToon;
-  const data = new Uint8Array([158, 158, 158, 255, 222, 222, 222, 255, 255, 255, 255, 255]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  cachedToon = tex;
-  return tex;
-}
-
-const outlineMat = new THREE.MeshBasicMaterial({
-  color: '#2a1f4d',
-  side: THREE.BackSide,
-});
-
-function createSharedBagGeometries() {
-  return {
-    suitcaseBody: new RoundedBoxGeometry(0.145, 0.175, 0.085, 2, 0.025),
-    suitcaseHandle: new THREE.BoxGeometry(0.068, 0.036, 0.03),
-    backpackBody: new RoundedBoxGeometry(0.135, 0.175, 0.105, 2, 0.035),
-    backpackPocket: new RoundedBoxGeometry(0.095, 0.08, 0.045, 2, 0.018),
-    duffelBody: new THREE.CylinderGeometry(0.065, 0.065, 0.17, 8),
-    duffelCap: new THREE.CylinderGeometry(0.067, 0.067, 0.028, 8),
-    petBox: new RoundedBoxGeometry(0.14, 0.13, 0.11, 2, 0.026),
-    petEar: new THREE.ConeGeometry(0.026, 0.055, 4),
-  };
 }
 
 export class GlobeScene {
@@ -75,12 +31,19 @@ export class GlobeScene {
   private oceanMat: THREE.MeshStandardMaterial;
   private atmosphereMat: THREE.MeshBasicMaterial;
   private clouds: THREE.Group[] = [];
-  private miniBags: MiniBagItem[] = [];
   private pinMeshes: Map<number, THREE.Mesh> = new Map();
+  private landmarkGroups: Map<number, THREE.Group> = new Map();
+  private arcGroup = new THREE.Group();
   private planeGroup: THREE.Group;
   private planeArcT = 1;
   private planeStart = new THREE.Vector3(0, 1, 0);
   private planeEnd = new THREE.Vector3(0, 1, 0);
+
+  // Ultra-clean instanced colorful luggage-confetti particles!
+  private particleMesh!: THREE.InstancedMesh;
+  private particles: ParticleState[] = [];
+  private dummy = new THREE.Object3D();
+  private tmpPos = new THREE.Vector3();
 
   private targetQuat = new THREE.Quaternion();
   private currentQuat = new THREE.Quaternion();
@@ -95,6 +58,13 @@ export class GlobeScene {
   private invGlobeMat = new THREE.Matrix4();
   private localHit = new THREE.Vector3();
 
+  // Smooth zoom state (wheel + pinch + buttons)
+  private baseZoom = 7.6;
+  private targetZoom = 7.6;
+  private currentZoom = 7.6;
+  private activeTouches: Map<number, { x: number; y: number }> = new Map();
+  private lastPinchDist: number | null = null;
+
   private selectedStage = 1;
   private unlockedStage = 1;
   private stageRecords: Record<string, StageRecord> = {};
@@ -104,7 +74,7 @@ export class GlobeScene {
   private callbacks: GlobeSceneCallbacks;
   private colorTargetOcean = new THREE.Color('#0d5e5f');
   private colorTargetAtmo = new THREE.Color('#64f3cf');
-
+  private equippedSkinId = 'classic';
   private resizeObserver: ResizeObserver;
 
   constructor(container: HTMLElement, callbacks: GlobeSceneCallbacks) {
@@ -125,22 +95,21 @@ export class GlobeScene {
 
     const hemi = new THREE.HemisphereLight('#ffffff', '#1b3a4b', 1.2);
     this.scene.add(hemi);
-    const dir = new THREE.DirectionalLight('#fffbe8', 1.45);
+    const dir = new THREE.DirectionalLight('#fffbe8', 1.4);
     dir.position.set(4, 6, 7);
     this.scene.add(dir);
-    const rim = new THREE.DirectionalLight('#9ef6ff', 0.65);
+    const rim = new THREE.DirectionalLight('#9ef6ff', 0.6);
     rim.position.set(-5, -2, 3);
     this.scene.add(rim);
 
-    // Soft glowing halo
     this.atmosphereMat = new THREE.MeshBasicMaterial({
       color: '#64f3cf',
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.22,
       side: THREE.BackSide,
     });
     const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(GLOBE_RADIUS * 1.13, 32, 32),
+      new THREE.SphereGeometry(GLOBE_RADIUS * 1.11, 32, 32),
       this.atmosphereMat,
     );
     this.scene.add(atmo);
@@ -148,10 +117,9 @@ export class GlobeScene {
     this.globePivot = new THREE.Group();
     this.scene.add(this.globePivot);
 
-    // Ocean core sphere
     this.oceanMat = new THREE.MeshStandardMaterial({
       color: '#0d5e5f',
-      roughness: 0.5,
+      roughness: 0.52,
       metalness: 0.08,
     });
     this.oceanSphere = new THREE.Mesh(
@@ -160,71 +128,94 @@ export class GlobeScene {
     );
     this.globePivot.add(this.oceanSphere);
 
-    // Build colorful miniature 3D luggages, backpacks, duffels & pet boxes covering every continent!
-    this.populateLuggageContinents();
+    // Ultra-neat single-draw-call instanced luggage-particle continents!
+    this.buildLuggageParticles();
+    this.globePivot.add(this.arcGroup);
 
-    // Floating puffy clouds orbiting the globe
+    // Soft distant clouds
     const cloudMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.85,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.82,
     });
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 10; i++) {
       const cloud = new THREE.Group();
-      const puffs = 2 + (i % 2);
-      for (let p = 0; p < puffs; p++) {
-        const s = 0.08 + ((i * 17 + p * 7) % 10) * 0.01;
+      for (let p = 0; p < 2; p++) {
+        const s = 0.068 + ((i * 17 + p * 7) % 8) * 0.009;
         const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 8), cloudMat);
-        m.position.set((p - 0.5) * 0.12, (p % 2) * 0.035, 0);
+        m.position.set((p - 0.5) * 0.1, p * 0.025, 0);
         cloud.add(m);
       }
       const lat = ((i * 47) % 120) - 60;
       const lon = ((i * 73) % 360) - 180;
-      const alt = GLOBE_RADIUS + 0.34 + (i % 3) * 0.08;
+      const alt = GLOBE_RADIUS + 0.22 + (i % 3) * 0.07;
       const [cx, cy, cz] = latLonToVec3Array(lat, lon, alt);
       cloud.position.set(cx, cy, cz);
       cloud.lookAt(cx * 2, cy * 2, cz * 2);
-      cloud.userData = { lat, lon, speed: 0.9 + (i % 4) * 0.35, alt };
+      cloud.userData = { lat, lon, speed: 0.75 + (i % 4) * 0.3, alt };
       this.clouds.push(cloud);
       this.globePivot.add(cloud);
     }
 
-    // Airport pins (raised cleanly above the luggage continents!)
+    // Sleek airport marker pins + neat miniature country landmarks (1 iconic landmark per country cluster!)
+    const placedLandmarkKeys = new Set<string>();
+    const upAxis = new THREE.Vector3(0, 1, 0);
+
     AIRPORTS.forEach((ap) => {
-      const [px, py, pz] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.08);
+      const [px, py, pz] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.03);
+      const normal = new THREE.Vector3(px, py, pz).normalize();
       const pinGroup = new THREE.Group();
       pinGroup.position.set(px, py, pz);
       pinGroup.lookAt(px * 2, py * 2, pz * 2);
 
       const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.02, 0.02, 0.34, 8),
-        new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.35 }),
+        new THREE.CylinderGeometry(0.011, 0.011, 0.14, 6),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }),
       );
       stem.rotation.x = Math.PI / 2;
-      stem.position.z = 0.17;
+      stem.position.z = 0.07;
       pinGroup.add(stem);
 
       const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.11, 14, 14),
-        new THREE.MeshStandardMaterial({
-          color: '#b4a5d6',
-          roughness: 0.25,
-          metalness: 0.1,
-        }),
+        new THREE.SphereGeometry(0.068, 12, 12),
+        new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.3 }),
       );
-      head.position.z = 0.35;
+      head.position.z = 0.145;
       pinGroup.add(head);
 
       this.pinMeshes.set(ap.stage, head);
       this.globePivot.add(pinGroup);
+
+      // Stand a neat tiny 3D landmark (Eiffel Tower, Pyramids, Azadi Tower, Opera House, etc.)
+      // Keep max 1 landmark per landmark+country combo so the globe stays spotless and readable!
+      const landmarkKey = `${ap.country}_${ap.landmark}`;
+      const isUniqueIconic = !placedLandmarkKeys.has(landmarkKey);
+      if (isUniqueIconic && [1, 2, 3, 7, 10, 13, 14, 18, 19, 23, 25, 28, 29].includes(ap.stage)) {
+        placedLandmarkKeys.add(landmarkKey);
+        const lmWrap = new THREE.Group();
+        lmWrap.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.015);
+        lmWrap.quaternion.setFromUnitVectors(upAxis, normal);
+
+        const lm = buildLandmark(ap.landmark, ap.theme.towerTrim);
+        lm.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
+        });
+        lm.scale.setScalar(0.115);
+        lmWrap.add(lm);
+        this.landmarkGroups.set(ap.stage, lmWrap);
+        this.globePivot.add(lmWrap);
+      }
     });
 
-    // Cute miniature airplane arcing between selected airports
+    // Cute miniature airplane curving between airports
     this.planeGroup = this.buildMiniPlane();
     this.globePivot.add(this.planeGroup);
     const startAirport = AIRPORTS[0];
-    const [sx, sy, sz] = latLonToVec3Array(startAirport.lat, startAirport.lon, GLOBE_RADIUS + 0.42);
+    const [sx, sy, sz] = latLonToVec3Array(startAirport.lat, startAirport.lon, GLOBE_RADIUS + 0.25);
     this.planeStart.set(sx, sy, sz);
     this.planeEnd.set(sx, sy, sz);
     this.planeGroup.position.set(sx, sy, sz);
@@ -233,6 +224,8 @@ export class GlobeScene {
     el.style.touchAction = 'none';
     el.addEventListener('pointerdown', this.onPointerDown);
     el.addEventListener('pointermove', this.onPointerMove);
+    el.addEventListener('pointercancel', this.onPointerUp);
+    el.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('pointermove', this.onWindowPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
 
@@ -248,16 +241,10 @@ export class GlobeScene {
     this.loop(this.lastTime);
   }
 
-  private populateLuggageContinents(): void {
-    const geos = createSharedBagGeometries();
-    const toon = getToonGrad();
-    const colorMats = BAG_COLORS.map((c) => new THREE.MeshToonMaterial({ color: c, gradientMap: toon }));
-    const accentMats = ACCENT_COLORS.map((c) => new THREE.MeshToonMaterial({ color: c, gradientMap: toon }));
-    const darkMat = new THREE.MeshBasicMaterial({ color: '#2a1f4d' });
-
+  private buildLuggageParticles(): void {
     const golden = Math.PI * (3 - Math.sqrt(5));
-    const samples = 740;
-    let placed = 0;
+    const samples = 4600;
+    const coords: THREE.Vector3[] = [];
 
     for (let i = 0; i < samples; i++) {
       const y = 1 - (i / (samples - 1)) * 2;
@@ -265,88 +252,91 @@ export class GlobeScene {
       const theta = golden * i;
       const lon = ((((theta * 180) / Math.PI) + 180) % 360 + 360) % 360 - 180;
       if (!isLand(lat, lon)) continue;
+      const [x, py, z] = latLonToVec3Array(lat, lon, 1);
+      coords.push(new THREE.Vector3(x, py, z).normalize());
+    }
 
-      const bagGroup = new THREE.Group();
-      const mat = colorMats[placed % colorMats.length];
-      const accent = accentMats[(placed * 3 + 1) % accentMats.length];
-      const kind = placed % 4; // 0 suitcase, 1 backpack, 2 duffel, 3 pet box
+    // Tiny sleek suitcase-tile geometry — looks like clean confetti dots from afar & mini luggage up close!
+    const geo = new THREE.BoxGeometry(0.056, 0.044, 0.022);
+    const mat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.42,
+      metalness: 0.08,
+    });
+    this.particleMesh = new THREE.InstancedMesh(geo, mat, coords.length);
 
-      if (kind === 0) {
-        const body = new THREE.Mesh(geos.suitcaseBody, mat);
-        const outline = new THREE.Mesh(geos.suitcaseBody, outlineMat);
-        outline.scale.setScalar(1.13);
-        body.add(outline);
-        const handle = new THREE.Mesh(geos.suitcaseHandle, darkMat);
-        handle.position.set(0, 0.1, 0);
-        body.add(handle);
-        body.position.z = 0.042;
-        bagGroup.add(body);
-      } else if (kind === 1) {
-        const body = new THREE.Mesh(geos.backpackBody, mat);
-        const outline = new THREE.Mesh(geos.backpackBody, outlineMat);
-        outline.scale.setScalar(1.13);
-        body.add(outline);
-        const pocket = new THREE.Mesh(geos.backpackPocket, accent);
-        pocket.position.set(0, -0.028, 0.055);
-        body.add(pocket);
-        const topLoop = new THREE.Mesh(geos.suitcaseHandle, accent);
-        topLoop.scale.set(0.65, 0.85, 0.9);
-        topLoop.position.set(0, 0.098, 0);
-        body.add(topLoop);
-        body.position.z = 0.05;
-        bagGroup.add(body);
-      } else if (kind === 2) {
-        const body = new THREE.Mesh(geos.duffelBody, mat);
-        body.rotation.z = Math.PI / 2;
-        const outline = new THREE.Mesh(geos.duffelBody, outlineMat);
-        outline.scale.setScalar(1.14);
-        body.add(outline);
-        const capL = new THREE.Mesh(geos.duffelCap, accent);
-        capL.position.y = 0.078;
-        body.add(capL);
-        const capR = capL.clone();
-        capR.position.y = -0.078;
-        body.add(capR);
-        body.position.z = 0.058;
-        bagGroup.add(body);
-      } else {
-        const body = new THREE.Mesh(geos.petBox, mat);
-        const outline = new THREE.Mesh(geos.petBox, outlineMat);
-        outline.scale.setScalar(1.13);
-        body.add(outline);
-        const earL = new THREE.Mesh(geos.petEar, accent);
-        earL.position.set(-0.042, 0.088, 0);
-        earL.rotation.z = 0.25;
-        body.add(earL);
-        const earR = earL.clone();
-        earR.position.x = 0.042;
-        earR.rotation.z = -0.25;
-        body.add(earR);
-        body.position.z = 0.05;
-        bagGroup.add(body);
-      }
+    const lookHelper = new THREE.Object3D();
+    this.particles = coords.map((normal, idx) => {
+      const basePos = normal.clone().multiplyScalar(GLOBE_RADIUS + 0.016);
+      lookHelper.position.copy(basePos);
+      lookHelper.lookAt(normal.clone().multiplyScalar(5));
+      lookHelper.rotateZ(((idx * 29) % 7 - 3) * 0.15);
+      const baseQuat = lookHelper.quaternion.clone();
 
-      const [nx, ny, nz] = latLonToVec3Array(lat, lon, 1);
-      const normal = new THREE.Vector3(nx, ny, nz).normalize();
-      const baseRadius = GLOBE_RADIUS + 0.02;
-      bagGroup.position.copy(normal).multiplyScalar(baseRadius);
-      bagGroup.lookAt(normal.clone().multiplyScalar(5));
-      bagGroup.rotateZ(((placed * 37) % 10 - 5) * 0.14);
-      const baseScale = 1.15 + (placed % 3) * 0.1;
-      bagGroup.scale.setScalar(baseScale);
-      bagGroup.userData.baseScale = baseScale;
+      this.dummy.position.copy(basePos);
+      this.dummy.quaternion.copy(baseQuat);
+      this.dummy.scale.setScalar(1);
+      this.dummy.updateMatrix();
+      this.particleMesh.setMatrixAt(idx, this.dummy.matrix);
 
-      this.globePivot.add(bagGroup);
-      this.miniBags.push({
-        group: bagGroup,
+      return {
         normal,
-        baseRadius,
+        basePos,
+        baseQuat,
         pop: 0,
         vel: 0,
-        phase: placed * 0.43,
-        tiltSeed: (placed % 2 === 0 ? 1 : -1) * 0.18,
-      });
-      placed++;
+        phase: idx * 0.19,
+      };
+    });
+
+    this.applyParticleColors(this.equippedSkinId);
+    this.particleMesh.instanceMatrix.needsUpdate = true;
+    this.globePivot.add(this.particleMesh);
+  }
+
+  public applyParticleColors(skinId: string): void {
+    this.equippedSkinId = skinId;
+    const skin = getSkinById(skinId);
+    const palette = skin.palettes.map((p) => new THREE.Color(p.main));
+    const white = new THREE.Color('#fffdf8');
+
+    for (let i = 0; i < this.particles.length; i++) {
+      // Blend crisp off-white (~62%) with colorful luggage-confetti accents (~38%) so the globe stays super neat!
+      const c = i % 3 === 0 ? palette[i % palette.length] : i % 7 === 0 ? palette[(i + 2) % palette.length] : white;
+      this.particleMesh.setColorAt(i, c);
+    }
+    if (this.particleMesh.instanceColor) {
+      this.particleMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private rebuildUnlockedArcs(unlockedStage: number): void {
+    while (this.arcGroup.children.length > 0) {
+      this.arcGroup.remove(this.arcGroup.children[0]);
+    }
+    const maxCount = Math.min(unlockedStage, AIRPORTS.length);
+    if (maxCount < 2) return;
+
+    const lineMat = new THREE.LineBasicMaterial({
+      color: '#ffcf2e',
+      transparent: true,
+      opacity: 0.62,
+    });
+
+    for (let i = 0; i < maxCount - 1; i++) {
+      const a = AIRPORTS[i];
+      const b = AIRPORTS[i + 1];
+      const [ax, ay, az] = latLonToVec3Array(a.lat, a.lon, GLOBE_RADIUS + 0.05);
+      const [bx, by, bz] = latLonToVec3Array(b.lat, b.lon, GLOBE_RADIUS + 0.05);
+      const vA = new THREE.Vector3(ax, ay, az);
+      const vB = new THREE.Vector3(bx, by, bz);
+      const mid = vA.clone().add(vB).multiplyScalar(0.5);
+      const dist = vA.distanceTo(vB);
+      mid.normalize().multiplyScalar(GLOBE_RADIUS + 0.14 + Math.min(0.45, dist * 0.14));
+      const curve = new THREE.QuadraticBezierCurve3(vA, mid, vB);
+      const pts = curve.getPoints(18);
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      this.arcGroup.add(new THREE.Line(geo, lineMat));
     }
   }
 
@@ -354,25 +344,19 @@ export class GlobeScene {
     const g = new THREE.Group();
     const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
     const red = new THREE.MeshStandardMaterial({ color: '#ef2c56', roughness: 0.3 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 10), white);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.2, 6, 10), white);
     body.rotation.x = Math.PI / 2;
     g.add(body);
-    const wings = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.028, 0.095), white);
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.022, 0.08), white);
     wings.position.z = 0.02;
     g.add(wings);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.024, 0.065), red);
-    tail.position.z = -0.12;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.055), red);
+    tail.position.z = -0.1;
     g.add(tail);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.12, 0.075), red);
-    fin.position.set(0, 0.06, -0.12);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.095, 0.06), red);
+    fin.position.set(0, 0.05, -0.1);
     g.add(fin);
     return g;
-  }
-
-  public triggerWaveImpulse(strength = 2.6): void {
-    for (const mb of this.miniBags) {
-      mb.vel += strength * (0.4 + Math.random() * 0.6);
-    }
   }
 
   public setSelectedStage(
@@ -382,10 +366,15 @@ export class GlobeScene {
     animatePlane = true,
   ): void {
     const prevAirport = AIRPORTS[Math.max(0, this.selectedStage - 1)];
+    const unlockChanged = unlockedStage !== this.unlockedStage;
     this.selectedStage = stage;
     this.unlockedStage = unlockedStage;
     this.stageRecords = stageRecords;
     const ap: AirportStage = AIRPORTS[Math.max(0, stage - 1)];
+
+    if (unlockChanged || this.arcGroup.children.length === 0) {
+      this.rebuildUnlockedArcs(unlockedStage);
+    }
 
     this.userDragOffsetLat = 0;
     this.userDragOffsetLon = 0;
@@ -393,13 +382,8 @@ export class GlobeScene {
     this.colorTargetOcean.set(ap.theme.ocean);
     this.colorTargetAtmo.set(ap.theme.bgTop);
 
-    // Subtle pop ripple when switching airports
-    if (animatePlane) {
-      this.triggerWaveImpulse(1.3);
-    }
-
-    const [sx, sy, sz] = latLonToVec3Array(prevAirport.lat, prevAirport.lon, GLOBE_RADIUS + 0.44);
-    const [ex, ey, ez] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.44);
+    const [sx, sy, sz] = latLonToVec3Array(prevAirport.lat, prevAirport.lon, GLOBE_RADIUS + 0.26);
+    const [ex, ey, ez] = latLonToVec3Array(ap.lat, ap.lon, GLOBE_RADIUS + 0.26);
     this.planeStart.set(sx, sy, sz);
     this.planeEnd.set(ex, ey, ez);
     this.planeArcT = animatePlane && prevAirport.stage !== ap.stage ? 0 : 1;
@@ -413,21 +397,39 @@ export class GlobeScene {
       if (isSelected) {
         mat.color.set('#ffcf2e');
         mat.emissive.set('#f59e0b');
-        mat.emissiveIntensity = 0.6;
-        head.scale.setScalar(1.35);
+        mat.emissiveIntensity = 0.7;
+        head.scale.setScalar(1.55);
       } else if (isLocked) {
         mat.color.set('#7a7d99');
         mat.emissive.set('#000000');
         mat.emissiveIntensity = 0;
-        head.scale.setScalar(0.85);
+        head.scale.setScalar(0.76);
       } else {
         mat.color.set('#2ee6b8');
         mat.emissive.set('#0f766e');
-        mat.emissiveIntensity = 0.3;
-        head.scale.setScalar(1.1);
+        mat.emissiveIntensity = 0.35;
+        head.scale.setScalar(1.08);
+      }
+
+      const lm = this.landmarkGroups.get(item.stage);
+      if (lm) {
+        lm.scale.setScalar(isSelected ? 1.48 : isLocked ? 0.84 : 1.05);
       }
     });
   }
+
+  public zoomBy(delta: number): void {
+    this.targetZoom = Math.max(4.35, Math.min(9.5, this.targetZoom + delta));
+  }
+
+  public resetZoom(): void {
+    this.targetZoom = this.baseZoom;
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    this.zoomBy(e.deltaY * 0.0045);
+  };
 
   private updateTargetQuat(lat: number, lon: number): void {
     const [x, y, z] = latLonToVec3Array(lat, lon, 1);
@@ -440,7 +442,7 @@ export class GlobeScene {
     this.targetQuat.multiplyQuaternions(qPitch, qYaw);
   }
 
-  private popBagsAtPointer(clientX: number, clientY: number, strength = 4.2): void {
+  private rippleParticlesAt(clientX: number, clientY: number, strength = 2.0): void {
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -453,42 +455,61 @@ export class GlobeScene {
     this.invGlobeMat.copy(this.globePivot.matrixWorld).invert();
     this.localHit.copy(hits[0].point).applyMatrix4(this.invGlobeMat).normalize();
 
-    let poppedAny = false;
-    for (const mb of this.miniBags) {
-      const dot = mb.normal.dot(this.localHit);
-      if (dot > 0.87) {
-        const falloff = (dot - 0.87) / 0.13;
-        mb.vel += strength * (0.45 + falloff * 0.9);
-        poppedAny = true;
+    let hitAny = false;
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      const dot = p.normal.dot(this.localHit);
+      if (dot > 0.9) {
+        const falloff = (dot - 0.9) / 0.1;
+        p.vel += strength * (0.35 + falloff * 0.95);
+        hitAny = true;
       }
     }
 
-    if (poppedAny && performance.now() - this.lastPopSound > 160) {
+    if (hitAny && this.isDragging && performance.now() - this.lastPopSound > 240) {
       this.lastPopSound = performance.now();
       audio.playGlobeTick();
     }
   }
 
   private onPointerDown = (e: PointerEvent) => {
+    this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.activeTouches.size === 2) {
+      const pts = Array.from(this.activeTouches.values());
+      this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      this.isDragging = false;
+      return;
+    }
     this.isDragging = true;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.popBagsAtPointer(e.clientX, e.clientY, 5.2);
+    this.rippleParticlesAt(e.clientX, e.clientY, 2.5);
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    // Gentle pop wave even on hover / light brush across the globe!
-    this.popBagsAtPointer(e.clientX, e.clientY, this.isDragging ? 4.8 : 2.8);
+    if (this.activeTouches.has(e.pointerId)) {
+      this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activeTouches.size === 2) {
+        const pts = Array.from(this.activeTouches.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.lastPinchDist !== null) {
+          this.zoomBy((this.lastPinchDist - dist) * 0.015);
+        }
+        this.lastPinchDist = dist;
+        return;
+      }
+    }
+    this.rippleParticlesAt(e.clientX, e.clientY, this.isDragging ? 2.2 : 1.3);
   };
 
   private onWindowPointerMove = (e: PointerEvent) => {
-    if (!this.isDragging) return;
+    if (!this.isDragging || this.activeTouches.size >= 2) return;
     const dx = e.clientX - this.lastPointerX;
     const dy = e.clientY - this.lastPointerY;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.userDragOffsetLon = Math.max(-90, Math.min(90, this.userDragOffsetLon - dx * 0.34));
-    this.userDragOffsetLat = Math.max(-42, Math.min(42, this.userDragOffsetLat + dy * 0.25));
+    this.userDragOffsetLon = Math.max(-100, Math.min(100, this.userDragOffsetLon - dx * 0.34));
+    this.userDragOffsetLat = Math.max(-45, Math.min(45, this.userDragOffsetLat + dy * 0.25));
     const ap = AIRPORTS[Math.max(0, this.selectedStage - 1)];
     this.updateTargetQuat(
       Math.max(-70, Math.min(70, ap.lat + this.userDragOffsetLat)),
@@ -496,26 +517,30 @@ export class GlobeScene {
     );
   };
 
-  private onPointerUp = () => {
-    this.isDragging = false;
+  private onPointerUp = (e?: PointerEvent) => {
+    if (e) this.activeTouches.delete(e.pointerId);
+    if (this.activeTouches.size < 2) this.lastPinchDist = null;
+    if (this.activeTouches.size === 0) this.isDragging = false;
   };
 
   private resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
-    // Center globe cleanly between the floating Luggage Rush logo at top and stage card at bottom!
     const aspect = w / h;
     if (aspect < 0.62) {
-      this.camera.position.z = 8.4;
+      this.baseZoom = 8.4;
       this.camera.position.y = -0.35;
     } else if (aspect < 0.9) {
-      this.camera.position.z = 7.4;
+      this.baseZoom = 7.4;
       this.camera.position.y = -0.2;
     } else {
-      this.camera.position.z = 6.7;
+      this.baseZoom = 6.6;
       this.camera.position.y = -0.1;
     }
+    this.targetZoom = this.baseZoom;
+    this.currentZoom = this.baseZoom;
+    this.camera.position.z = this.baseZoom;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -526,30 +551,38 @@ export class GlobeScene {
     this.lastTime = now;
     this.elapsed += dt;
 
-    // Smoothly rotate globe & blend colors
     this.currentQuat.slerp(this.targetQuat, 1 - Math.exp(-dt * 5.2));
+    this.currentZoom += (this.targetZoom - this.currentZoom) * (1 - Math.exp(-dt * 7.5));
+    this.camera.position.z = this.currentZoom;
     this.globePivot.quaternion.copy(this.currentQuat);
     this.oceanMat.color.lerp(this.colorTargetOcean, 1 - Math.exp(-dt * 4.5));
     this.atmosphereMat.color.lerp(this.colorTargetAtmo, 1 - Math.exp(-dt * 4.5));
 
-    // Animate damped spring pop-up physics for every luggage & backpack on the continents!
-    const stiffness = 120;
-    const damping = 11.5;
-    for (const mb of this.miniBags) {
-      const accel = -stiffness * mb.pop - damping * mb.vel;
-      mb.vel += accel * dt;
-      mb.pop += mb.vel * dt;
-      mb.pop = Math.max(-0.04, Math.min(0.42, mb.pop));
+    // Only update instanced matrix when particles are moving (saves CPU!)
+    let dirty = false;
+    const stiffness = 96;
+    const damping = 10.5;
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (Math.abs(p.pop) < 0.0008 && Math.abs(p.vel) < 0.002) continue;
+      dirty = true;
+      const accel = -stiffness * p.pop - damping * p.vel;
+      p.vel += accel * dt;
+      p.pop += p.vel * dt;
+      if (p.pop > 0.2) p.pop = 0.2;
+      if (p.pop < -0.02) p.pop = -0.02;
 
-      const idleBreath = Math.sin(this.elapsed * 1.9 + mb.phase) * 0.012;
-      const dist = mb.baseRadius + Math.max(0, mb.pop) + idleBreath;
-      mb.group.position.copy(mb.normal).multiplyScalar(dist);
-      const baseScale = mb.group.userData.baseScale as number;
-      const popScale = baseScale * (1 + Math.max(0, mb.pop) * 1.15);
-      mb.group.scale.setScalar(popScale);
+      this.tmpPos.copy(p.normal).multiplyScalar(GLOBE_RADIUS + 0.016 + Math.max(0, p.pop));
+      this.dummy.position.copy(this.tmpPos);
+      this.dummy.quaternion.copy(p.baseQuat);
+      this.dummy.scale.setScalar(1 + Math.max(0, p.pop) * 3.4);
+      this.dummy.updateMatrix();
+      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    if (dirty) {
+      this.particleMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Drift puffy clouds gently
     for (const c of this.clouds) {
       c.userData.lon += dt * c.userData.speed;
       const [cx, cy, cz] = latLonToVec3Array(c.userData.lat, c.userData.lon, c.userData.alt);
@@ -557,33 +590,32 @@ export class GlobeScene {
       c.lookAt(cx * 2, cy * 2, cz * 2);
     }
 
-    // Animate plane along spherical arc
     if (this.planeArcT < 1) {
-      this.planeArcT = Math.min(1, this.planeArcT + dt * 1.15);
+      this.planeArcT = Math.min(1, this.planeArcT + dt * 1.2);
       const t = this.planeArcT;
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       const p = new THREE.Vector3().copy(this.planeStart).lerp(this.planeEnd, ease);
-      const lift = Math.sin(ease * Math.PI) * 0.68;
-      p.normalize().multiplyScalar(GLOBE_RADIUS + 0.44 + lift);
+      const lift = Math.sin(ease * Math.PI) * 0.56;
+      p.normalize().multiplyScalar(GLOBE_RADIUS + 0.26 + lift);
       this.planeGroup.position.copy(p);
       const nextT = Math.min(1, ease + 0.05);
       const nextP = new THREE.Vector3().copy(this.planeStart).lerp(this.planeEnd, nextT);
-      nextP.normalize().multiplyScalar(GLOBE_RADIUS + 0.44 + Math.sin(nextT * Math.PI) * 0.68);
+      nextP.normalize().multiplyScalar(GLOBE_RADIUS + 0.26 + Math.sin(nextT * Math.PI) * 0.56);
       if (nextP.distanceToSquared(p) > 0.0001) {
         this.planeGroup.lookAt(nextP);
       }
     } else {
       const ap = AIRPORTS[Math.max(0, this.selectedStage - 1)];
       const [ex, ey, ez] = latLonToVec3Array(
-        ap.lat + Math.sin(this.elapsed * 1.8) * 1.4,
-        ap.lon + Math.cos(this.elapsed * 1.8) * 1.6,
-        GLOBE_RADIUS + 0.52 + Math.sin(this.elapsed * 3.0) * 0.05,
+        ap.lat + Math.sin(this.elapsed * 1.8) * 1.2,
+        ap.lon + Math.cos(this.elapsed * 1.8) * 1.4,
+        GLOBE_RADIUS + 0.34 + Math.sin(this.elapsed * 3.0) * 0.04,
       );
       this.planeGroup.position.set(ex, ey, ez);
       const [nx, ny, nz] = latLonToVec3Array(
-        ap.lat + Math.sin(this.elapsed * 1.8 + 0.15) * 1.4,
-        ap.lon + Math.cos(this.elapsed * 1.8 + 0.15) * 1.6,
-        GLOBE_RADIUS + 0.52,
+        ap.lat + Math.sin(this.elapsed * 1.8 + 0.15) * 1.2,
+        ap.lon + Math.cos(this.elapsed * 1.8 + 0.15) * 1.4,
+        GLOBE_RADIUS + 0.34,
       );
       this.planeGroup.lookAt(nx, ny, nz);
     }
@@ -600,7 +632,6 @@ export class GlobeScene {
     const worldPos = new THREE.Vector3();
     const camPos = this.camera.position;
     const globeCenter = new THREE.Vector3(0, 0, 0);
-    const pins: ProjectedGlobePin[] = [];
     const candidates: Array<ProjectedGlobePin & { dot: number }> = [];
 
     for (const ap of AIRPORTS) {
@@ -614,7 +645,7 @@ export class GlobeScene {
       const sx = (proj.x * 0.5 + 0.5) * w;
       const sy = (-proj.y * 0.5 + 0.5) * h;
       const isSelected = ap.stage === this.selectedStage;
-      const inBounds = sx >= 58 && sx <= w - 58 && sy >= 145 && sy <= h - 270;
+      const inBounds = sx >= 56 && sx <= w - 56 && sy >= 115 && sy <= h - 295;
 
       candidates.push({
         stage: ap.stage,
@@ -624,27 +655,32 @@ export class GlobeScene {
         x: sx,
         y: sy,
         dot,
-        visible: (isSelected && dot > 0.1 && proj.z < 1) || (dot > 0.36 && proj.z < 1 && inBounds),
+        visible: (isSelected && dot > 0.12 && proj.z < 1) || (dot > 0.42 && proj.z < 1 && inBounds),
         locked: ap.stage > this.unlockedStage,
         selected: isSelected,
         stars: this.stageRecords[ap.id]?.stars ?? 0,
       });
     }
 
+    // Keep globe crisp with max 7 non-overlapping labels (selected always wins!)
     candidates.sort((a, b) => (a.selected ? -1 : b.selected ? 1 : b.dot - a.dot));
     const placed: Array<{ x: number; y: number }> = [];
+    let count = 0;
+    const pins: ProjectedGlobePin[] = [];
+
     for (const c of candidates) {
-      if (!c.visible) {
-        pins.push(c);
+      if (!c.visible || (!c.selected && count >= 6)) {
+        pins.push({ ...c, visible: false });
         continue;
       }
       const overlaps = placed.some(
-        (p) => Math.abs(p.x - c.x) < 76 && Math.abs(p.y - c.y) < 30,
+        (p) => Math.abs(p.x - c.x) < 86 && Math.abs(p.y - c.y) < 34,
       );
       if (!c.selected && overlaps) {
         pins.push({ ...c, visible: false });
       } else {
         placed.push({ x: c.x, y: c.y });
+        count++;
         pins.push(c);
       }
     }
@@ -658,6 +694,8 @@ export class GlobeScene {
     const el = this.renderer.domElement;
     el.removeEventListener('pointerdown', this.onPointerDown);
     el.removeEventListener('pointermove', this.onPointerMove);
+    el.removeEventListener('pointercancel', this.onPointerUp);
+    el.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pointermove', this.onWindowPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     this.renderer.dispose();

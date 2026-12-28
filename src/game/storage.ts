@@ -1,12 +1,12 @@
-import type { SaveData, Settings, StageResult } from './types';
 import { AIRPORTS } from './airports';
+import type { SaveData, Settings, StageResult } from './types';
 
-const STORAGE_KEY = 'nmb_luggage_rush_v1';
+const STORAGE_KEY = 'nmb_luggage_rush_v2';
+const LEGACY_KEY = 'nmb_luggage_rush_v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   sfxEnabled: true,
   musicEnabled: true,
-  difficulty: 'normal',
   colorblindShapes: true,
   reduceMotion: false,
 };
@@ -14,6 +14,9 @@ export const DEFAULT_SETTINGS: Settings = {
 export function createInitialSave(): SaveData {
   return {
     unlockedStage: 1,
+    coins: 0,
+    unlockedSkins: ['classic'],
+    equippedSkin: 'classic',
     stages: {},
     settings: { ...DEFAULT_SETTINGS },
   };
@@ -21,18 +24,31 @@ export function createInitialSave(): SaveData {
 
 export function loadSave(): SaveData {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_KEY);
     if (!raw) return createInitialSave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const unlockedSkins =
+      Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length > 0
+        ? Array.from(new Set(['classic', ...parsed.unlockedSkins]))
+        : ['classic'];
     return {
       unlockedStage: Math.max(
         1,
         Math.min(AIRPORTS.length, Number(parsed.unlockedStage) || 1),
       ),
+      coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
+      unlockedSkins,
+      equippedSkin: unlockedSkins.includes(parsed.equippedSkin ?? '')
+        ? (parsed.equippedSkin as string)
+        : 'classic',
       stages: parsed.stages && typeof parsed.stages === 'object' ? parsed.stages : {},
       settings: {
-        ...DEFAULT_SETTINGS,
-        ...(parsed.settings ?? {}),
+        sfxEnabled: parsed.settings?.sfxEnabled ?? DEFAULT_SETTINGS.sfxEnabled,
+        musicEnabled: parsed.settings?.musicEnabled ?? DEFAULT_SETTINGS.musicEnabled,
+        colorblindShapes:
+          parsed.settings?.colorblindShapes ?? DEFAULT_SETTINGS.colorblindShapes,
+        reduceMotion: parsed.settings?.reduceMotion ?? DEFAULT_SETTINGS.reduceMotion,
       },
     };
   } catch {
@@ -44,7 +60,7 @@ export function persistSave(data: SaveData): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
-    // Ignore storage quota or privacy-mode errors gracefully
+    // Ignore storage quota or private-mode errors
   }
 }
 
@@ -53,8 +69,12 @@ export function recordStageResult(
   airportId: string,
   stageNum: number,
   result: StageResult,
-): { save: SaveData; newUnlock: boolean } {
+): { save: SaveData; newUnlock: boolean; newRecord: boolean } {
   const existing = prev.stages[airportId] ?? { stars: 0, bestScore: 0, bestChain: 0 };
+  const newRecord = result.score > existing.bestScore && existing.bestScore > 0;
+  const starDelta = Math.max(0, result.stars - existing.stars);
+  const bonusCoins = starDelta * 25;
+
   const updatedStages = {
     ...prev.stages,
     [airportId]: {
@@ -63,16 +83,19 @@ export function recordStageResult(
       bestChain: Math.max(existing.bestChain, result.bestChain),
     },
   };
+
   const nextUnlockTarget =
     result.won && result.stars >= 1
       ? Math.min(AIRPORTS.length, stageNum + 1)
       : prev.unlockedStage;
   const newUnlock = nextUnlockTarget > prev.unlockedStage;
+
   const next: SaveData = {
     ...prev,
     unlockedStage: Math.max(prev.unlockedStage, nextUnlockTarget),
+    coins: prev.coins + result.coinsEarned + bonusCoins,
     stages: updatedStages,
   };
   persistSave(next);
-  return { save: next, newUnlock };
+  return { save: next, newUnlock, newRecord };
 }

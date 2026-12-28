@@ -29,22 +29,22 @@ interface WorldMapViewProps {
   onSelectStage: (stage: number) => void;
 }
 
-// Gentle display offsets for dense European / Middle-East hubs so upright landmarks never overlap!
+// Generous display offsets for dense European / Middle-East hubs so upright landmarks & rings never overlap!
 const CITY_NUDGE: Record<string, [number, number]> = {
-  london: [-36, -24],
-  amsterdam: [18, -32],
-  paris: [-6, 10],
-  barcelona: [-26, 26],
-  rome: [28, 22],
-  istanbul: [0, -18],
-  amman: [-22, 12],
-  cairo: [-14, 34],
-  riyadh: [2, 34],
-  doha: [30, 14],
-  dubai: [48, 28],
-  tehran: [30, -14],
-  seoul: [-18, -14],
-  tokyo: [30, -2],
+  london: [-60, -34],
+  amsterdam: [40, -44],
+  paris: [-2, 12],
+  barcelona: [-48, 46],
+  rome: [52, 34],
+  istanbul: [4, -28],
+  amman: [-22, -2],
+  cairo: [-32, 48],
+  riyadh: [6, 56],
+  doha: [46, 20],
+  dubai: [74, 40],
+  tehran: [48, -26],
+  seoul: [-22, -16],
+  tokyo: [38, -2],
 };
 
 function projectToMap(lat: number, lon: number, id?: string): [number, number] {
@@ -173,9 +173,9 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
       const toEntry = mapAirports[Math.max(0, selectedStage - 1)];
       prevStageRef.current = selectedStage;
 
-      // Bias Y slightly down so the landmark sits comfortably between top logo and bottom card
-      const idealZoom = size.w < 540 ? Math.max(targetCamRef.current.zoom, 1.32) : targetCamRef.current.zoom;
-      targetCamRef.current = clampTarget(toEntry.x, toEntry.y + 72 / idealZoom, idealZoom);
+      // Bias Y down so the landmark sits centered comfortably above the bottom stage card
+      const idealZoom = size.w < 540 ? Math.max(targetCamRef.current.zoom, 1.18) : targetCamRef.current.zoom;
+      targetCamRef.current = clampTarget(toEntry.x, toEntry.y + 110 / idealZoom, idealZoom);
 
       if (fromEntry.ap.stage === toEntry.ap.stage) {
         planeAnimRef.current = {
@@ -451,7 +451,7 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
             const isLocked = ap.stage > unlockedStage;
             const hasStars = (stageRecords[ap.id]?.stars ?? 0) > 0;
             const showLabel = isSelected || zoomedIn;
-            const lmSize = isSelected ? 54 : zoomedIn ? 40 : 32;
+            const lmSize = isSelected ? 46 : zoomedIn ? 34 : 26;
 
             return (
               <button
@@ -488,20 +488,20 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
             className="map-airliner"
             style={{
               left: planePos.x,
-              top: planePos.y - 44 - planePos.lift,
+              top: planePos.y - 62 - planePos.lift,
             }}
             aria-hidden="true"
           >
             <div
               className="map-airliner-shadow"
               style={{
-                transform: `translate(-50%, ${planePos.lift + 36}px) scale(${
+                transform: `translate(-50%, ${planePos.lift + 54}px) scale(${
                   1 - planePos.lift / 110
                 })`,
-                opacity: 0.24 - planePos.lift / 220,
+                opacity: 0.22 - planePos.lift / 220,
               }}
             />
-            <MapAirlinerSVG width={64} />
+            <MapAirlinerSVG width={58} />
           </div>
         </div>
       </div>

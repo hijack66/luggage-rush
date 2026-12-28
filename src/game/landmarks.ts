@@ -1,27 +1,84 @@
 import * as THREE from 'three';
 import type { LandmarkKind } from './types';
 
-function toyMat(color: string, roughness = 0.45): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+const INK_COLOR = '#1b1f3e';
+
+let sharedToonMap: THREE.DataTexture | null = null;
+function getToonGradientMap(): THREE.DataTexture {
+  if (sharedToonMap) return sharedToonMap;
+  // Smooth 4-band cel shading matching the crisp illustrated sprites & props
+  const data = new Uint8Array([
+    138, 138, 152, 255, // cool shadow band
+    188, 190, 204, 255, // soft midtone
+    230, 232, 240, 255, // crisp lit band
+    255, 255, 255, 255, // bright rim highlight
+  ]);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  sharedToonMap = tex;
+  return tex;
+}
+
+const sharedEdgeMat = new THREE.LineBasicMaterial({
+  color: INK_COLOR,
+  transparent: true,
+  opacity: 0.92,
+});
+
+const sharedOutlineBackMat = new THREE.MeshBasicMaterial({
+  color: INK_COLOR,
+  side: THREE.BackSide,
+});
+
+function toyMat(color: string, _roughness = 0.5): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({
     color,
-    roughness,
-    metalness: 0.08,
+    gradientMap: getToonGradientMap(),
   });
 }
 
 function addShadows(obj: THREE.Object3D): void {
+  const meshes: THREE.Mesh[] = [];
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       child.castShadow = true;
       child.receiveShadow = true;
+      meshes.push(child as THREE.Mesh);
     }
   });
+  // Add cohesive dark-navy cartoon ink outlines to match props & luggage sprites
+  for (const m of meshes) {
+    if (m.userData.__outlined) continue;
+    m.userData.__outlined = true;
+    const geoType = m.geometry.type;
+    if (geoType === 'BoxGeometry' || geoType === 'OctahedronGeometry') {
+      const edges = new THREE.EdgesGeometry(m.geometry, 28);
+      const line = new THREE.LineSegments(edges, sharedEdgeMat);
+      line.renderOrder = 1;
+      m.add(line);
+    } else if (
+      geoType === 'CylinderGeometry' ||
+      geoType === 'ConeGeometry' ||
+      geoType === 'SphereGeometry' ||
+      geoType === 'TorusGeometry'
+    ) {
+      const hull = new THREE.Mesh(m.geometry, sharedOutlineBackMat);
+      hull.scale.setScalar(1.06);
+      hull.castShadow = false;
+      hull.receiveShadow = false;
+      hull.userData.__outlined = true;
+      m.add(hull);
+    }
+  }
 }
 
 export function buildLandmark(kind: LandmarkKind, trimColor: string): THREE.Group {
   const g = new THREE.Group();
-  const baseMat = toyMat('#f2ead8', 0.65);
-  const creamMat = toyMat('#fffaf0', 0.4);
+  const baseMat = toyMat('#ebe4d3', 0.65);
+  const creamMat = toyMat('#faf7f0', 0.4);
   const trimMat = toyMat(trimColor, 0.38);
   const darkMat = toyMat('#243041', 0.45);
   const goldMat = toyMat('#ffd046', 0.3);

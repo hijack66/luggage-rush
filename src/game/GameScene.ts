@@ -76,112 +76,295 @@ export interface GameSceneCallbacks {
   onStageComplete: (result: StageResult) => void;
 }
 
+const CARTOON_INK = '#1b1f3e';
+
+let sharedInkEdgeMat: THREE.LineBasicMaterial | null = null;
+let sharedInkBackMat: THREE.MeshBasicMaterial | null = null;
+let sharedToonGradient: THREE.DataTexture | null = null;
+
+function getToonGradient(): THREE.DataTexture {
+  if (sharedToonGradient) return sharedToonGradient;
+  // Clean 4-band cel shading matching the illustrated luggage & airport props
+  const data = new Uint8Array([
+    144, 146, 162, 255, // cool shadow band
+    192, 196, 212, 255, // midtone
+    232, 235, 244, 255, // lit band
+    255, 255, 255, 255, // bright rim highlight
+  ]);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  sharedToonGradient = tex;
+  return tex;
+}
+
+function addInkOutline(mesh: THREE.Mesh, threshold = 28, backHullScale = 1.07): void {
+  if (!sharedInkEdgeMat) {
+    sharedInkEdgeMat = new THREE.LineBasicMaterial({
+      color: CARTOON_INK,
+      transparent: true,
+      opacity: 0.92,
+    });
+  }
+  if (!sharedInkBackMat) {
+    sharedInkBackMat = new THREE.MeshBasicMaterial({
+      color: CARTOON_INK,
+      side: THREE.BackSide,
+    });
+  }
+  const type = mesh.geometry.type;
+  if (type === 'CylinderGeometry' || type === 'SphereGeometry' || type === 'ConeGeometry') {
+    const hull = new THREE.Mesh(mesh.geometry, sharedInkBackMat);
+    hull.scale.set(
+      backHullScale,
+      type === 'CylinderGeometry' ? 1.006 : backHullScale,
+      backHullScale,
+    );
+    hull.castShadow = false;
+    hull.receiveShadow = false;
+    mesh.add(hull);
+  } else {
+    const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
+    const lines = new THREE.LineSegments(edges, sharedInkEdgeMat);
+    lines.renderOrder = 2;
+    mesh.add(lines);
+  }
+}
+
 function createChevronTexture(bg: string, arrow: string, dir: 'down' | 'left' | 'right'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle belt slats
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  // Clean subtle inner edge bevel shading matching cel-shaded props
   if (dir === 'down') {
-    for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 4);
+    const g = ctx.createLinearGradient(0, 0, 512, 0);
+    g.addColorStop(0, 'rgba(20,24,48,0.22)');
+    g.addColorStop(0.08, 'rgba(255,255,255,0.06)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.09)');
+    g.addColorStop(0.92, 'rgba(255,255,255,0.04)');
+    g.addColorStop(1, 'rgba(20,24,48,0.24)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Crisp illustrated belt slats with soft top highlight
+    for (let y = 0; y < 512; y += 64) {
+      ctx.fillStyle = 'rgba(27,31,62,0.18)';
+      ctx.fillRect(0, y, 512, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(0, y + 6, 512, 4);
+    }
   } else {
-    for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 4, 256);
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, 'rgba(20,24,48,0.2)');
+    g.addColorStop(0.1, 'rgba(255,255,255,0.14)');
+    g.addColorStop(0.9, 'rgba(255,255,255,0.04)');
+    g.addColorStop(1, 'rgba(20,24,48,0.22)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    for (let x = 0; x < 512; x += 64) {
+      ctx.fillStyle = 'rgba(27,31,62,0.16)';
+      ctx.fillRect(x, 0, 6, 512);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x + 6, 0, 4, 512);
+    }
   }
 
-  // Soft bold chevrons
-  ctx.strokeStyle = arrow;
-  ctx.lineWidth = 18;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (dir === 'down') {
-    [64, 192].forEach((cy) => {
-      ctx.beginPath();
-      ctx.moveTo(64, cy - 28);
-      ctx.lineTo(128, cy + 28);
-      ctx.lineTo(192, cy - 28);
-      ctx.stroke();
-    });
-  } else if (dir === 'left') {
-    [64, 192].forEach((cx) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + 24, 68);
-      ctx.lineTo(cx - 24, 128);
-      ctx.lineTo(cx + 24, 188);
-      ctx.stroke();
-    });
-  } else {
-    [64, 192].forEach((cx) => {
-      ctx.beginPath();
-      ctx.moveTo(cx - 24, 68);
-      ctx.lineTo(cx + 24, 128);
-      ctx.lineTo(cx - 24, 188);
-      ctx.stroke();
-    });
-  }
+  // Bold rounded comic chevrons with subtle dark offset shadow
+  const drawChevrons = (stroke: string, lw: number, ox: number, oy: number) => {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dir === 'down') {
+      [128, 384].forEach((cy) => {
+        ctx.beginPath();
+        ctx.moveTo(126 + ox, cy - 52 + oy);
+        ctx.lineTo(256 + ox, cy + 56 + oy);
+        ctx.lineTo(386 + ox, cy - 52 + oy);
+        ctx.stroke();
+      });
+    } else if (dir === 'left') {
+      [128, 384].forEach((cx) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + 48 + ox, 134 + oy);
+        ctx.lineTo(cx - 48 + ox, 256 + oy);
+        ctx.lineTo(cx + 48 + ox, 378 + oy);
+        ctx.stroke();
+      });
+    } else {
+      [128, 384].forEach((cx) => {
+        ctx.beginPath();
+        ctx.moveTo(cx - 48 + ox, 134 + oy);
+        ctx.lineTo(cx + 48 + ox, 256 + oy);
+        ctx.lineTo(cx - 48 + ox, 378 + oy);
+        ctx.stroke();
+      });
+    }
+  };
+  drawChevrons('rgba(27,31,62,0.28)', 44, 0, 6);
+  drawChevrons(arrow, 36, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 function createFloorTileTexture(colorA: string, colorB: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = colorA;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillRect(128, 128, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(256, 256, 256, 256);
   ctx.fillStyle = colorB;
-  ctx.fillRect(128, 0, 128, 128);
-  ctx.fillRect(0, 128, 128, 128);
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 124, 124);
-  ctx.strokeRect(130, 2, 124, 124);
-  ctx.strokeRect(2, 130, 124, 124);
-  ctx.strokeRect(130, 130, 124, 124);
+  ctx.fillRect(256, 0, 256, 256);
+  ctx.fillRect(0, 256, 256, 256);
+
+  // Soft glossy illustrated tile bevels (no harsh grid noise!)
+  const tiles = [[0, 0], [256, 0], [0, 256], [256, 256]];
+  for (const [tx, ty] of tiles) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(tx + 10, ty + 10, 236, 236, 18);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(27,31,62,0.06)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(tx + 2, ty + 2, 252, 252, 6);
+    ctx.stroke();
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(9, 11);
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 function createBrushedSteelTexture(): THREE.CanvasTexture {
+  // ZERO-NOISE vector-illustrated brushed stainless steel matching logo.png handle & prop_6 stanchions!
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#f4f8fd');
+  grad.addColorStop(0.14, '#dfe8f3');
+  grad.addColorStop(0.32, '#b9c8db');
+  grad.addColorStop(0.48, '#edf3fa');
+  grad.addColorStop(0.62, '#cad7e6');
+  grad.addColorStop(0.84, '#92a4bb');
+  grad.addColorStop(1.0, '#bccadb');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Uniform ultra-clean linear brushed satin hairlines (deterministic, zero random dots!)
+  for (let y = 6; y < 256; y += 8) {
+    ctx.fillStyle = y % 16 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(56,74,104,0.065)';
+    ctx.fillRect(0, y, 512, 2);
+  }
+
+  // Smooth angled metallic sheen bands like polished cartoon steel
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = '#ffffff';
+  for (const sx of [40, 210, 390]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx + 42, 0);
+    ctx.lineTo(sx - 18, 256);
+    ctx.lineTo(sx - 56, 256);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Crisp subtle horizontal specular edge line near top
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fillRect(0, 14, 512, 6);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(2.5, 1);
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createEmitterScreenTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 128;
+  c.height = 144;
   const ctx = c.getContext('2d')!;
-  const grad = ctx.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, '#eef2f6');
-  grad.addColorStop(0.28, '#c3ccd6');
-  grad.addColorStop(0.54, '#e3e8ee');
-  grad.addColorStop(0.82, '#9fa9b5');
-  grad.addColorStop(1, '#cdd5de');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 128);
-  // Fine brushed linear streaks
-  for (let i = 0; i < 420; i++) {
-    const y = Math.random() * 128;
-    const x = Math.random() * 220;
-    const len = 18 + Math.random() * 68;
-    const light = Math.random() > 0.45;
-    ctx.fillStyle = light ? 'rgba(255,255,255,0.16)' : 'rgba(30,41,59,0.11)';
-    ctx.fillRect(x, y, len, 1);
+  ctx.fillStyle = '#1b1f3e';
+  ctx.fillRect(0, 0, 256, 144);
+  ctx.fillStyle = '#1e50c9';
+  ctx.beginPath();
+  ctx.roundRect(12, 12, 232, 120, 14);
+  ctx.fill();
+  // Gloss highlight band matching X-ray & Departures prop screens
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.roundRect(20, 18, 216, 38, 10);
+  ctx.fill();
+  // Crisp minimalist flight bars
+  ctx.fillStyle = '#ffcf2e';
+  ctx.beginPath();
+  ctx.roundRect(28, 30, 56, 16, 6);
+  ctx.fill();
+  ctx.fillStyle = '#7dd3fc';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.roundRect(28, 62 + i * 20, 142 - i * 18, 11, 5);
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.roundRect(184, 62 + i * 20, 40, 11, 5);
+    ctx.fill();
+    ctx.fillStyle = '#7dd3fc';
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createHazardLipTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(0, 0, 512, 64);
+  ctx.fillStyle = '#1b1f3e';
+  for (let x = -64; x < 576; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 64);
+    ctx.lineTo(x + 28, 64);
+    ctx.lineTo(x + 56, 0);
+    ctx.lineTo(x + 28, 0);
+    ctx.closePath();
+    ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -199,7 +382,7 @@ export class GameScene {
   private bagsGroup = new THREE.Group();
   private fxGroup = new THREE.Group();
 
-  private floorMat!: THREE.MeshStandardMaterial;
+  private floorMat!: THREE.MeshToonMaterial;
   private mainBeltTex!: THREE.CanvasTexture;
   private steelTex!: THREE.CanvasTexture;
   private emitterFan!: THREE.Group;
@@ -354,10 +537,9 @@ export class GameScene {
   private buildStaticEnvironment(): void {
     // Tiled stylized floor
     const floorTex = createFloorTileTexture(this.stage.theme.floorA, this.stage.theme.floorB);
-    this.floorMat = new THREE.MeshStandardMaterial({
+    this.floorMat = new THREE.MeshToonMaterial({
       map: floorTex,
-      roughness: 0.78,
-      metalness: 0.02,
+      gradientMap: getToonGradient(),
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 38), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -365,73 +547,76 @@ export class GameScene {
     floor.receiveShadow = true;
     this.worldRoot.add(floor);
 
-    // Central conveyor belt
-    this.mainBeltTex = createChevronTexture('#646a8e', 'rgba(255,255,255,0.4)', 'down');
+    // Central conveyor belt with rich illustrated slats & bold rounded chevrons
+    this.mainBeltTex = createChevronTexture('#5c668e', 'rgba(255,255,255,0.52)', 'down');
     this.mainBeltTex.repeat.set(1, 5.4);
     const mainBelt = new THREE.Mesh(
       new THREE.BoxGeometry(2.35, 0.3, 18),
-      new THREE.MeshStandardMaterial({ map: this.mainBeltTex, roughness: 0.65 }),
+      new THREE.MeshToonMaterial({ map: this.mainBeltTex, gradientMap: getToonGradient() }),
     );
     mainBelt.position.set(0, 0.15, 0.5);
     mainBelt.receiveShadow = true;
     this.worldRoot.add(mainBelt);
 
-    // Brushed stainless-steel side railings along central conveyor
+    // Clean, zero-noise illustrated brushed stainless-steel side railings
     this.steelTex = createBrushedSteelTexture();
     const steelWallMat = new THREE.MeshStandardMaterial({
-      color: '#dfe6ee',
+      color: '#eaf1f8',
       map: this.steelTex,
-      roughness: 0.3,
-      metalness: 0.78,
+      roughness: 0.34,
+      metalness: 0.32,
     });
     const steelTubeMat = new THREE.MeshStandardMaterial({
-      color: '#eef3f9',
-      roughness: 0.16,
-      metalness: 0.88,
+      color: '#f2f7fc',
+      map: this.steelTex,
+      roughness: 0.24,
+      metalness: 0.38,
       emissive: '#000000',
       emissiveIntensity: 0,
     });
-    const stanchionMat = new THREE.MeshStandardMaterial({
-      color: '#3b4658',
-      roughness: 0.36,
-      metalness: 0.65,
+    const stanchionMat = new THREE.MeshToonMaterial({
+      color: '#31405e',
+      gradientMap: getToonGradient(),
     });
     this.mainRailGoldMat = steelTubeMat;
 
     [-1.26, 1.26].forEach((rx) => {
-      // Lower brushed steel guard channel
+      // Lower smooth brushed steel guard channel with dark-navy ink border
       const steelWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 14.2), steelWallMat);
       steelWall.position.set(rx, 0.22, -1.2);
       steelWall.castShadow = true;
       steelWall.receiveShadow = true;
+      addInkOutline(steelWall);
       this.worldRoot.add(steelWall);
 
-      // Gleaming tubular chrome handrail on top
+      // Gleaming illustrated chrome handrail on top with clean silhouette outline
       const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 14.3, 14), steelTubeMat);
       topTube.rotation.x = Math.PI / 2;
       topTube.position.set(rx, 0.56, -1.2);
       topTube.castShadow = true;
+      addInkOutline(topTube, 28, 1.22);
       this.worldRoot.add(topTube);
 
-      // Dark gunmetal rail brackets/stanchions
+      // Clean cel-shaded navy rail brackets/stanchions
       for (let pz = -4.2; pz <= 5.4; pz += 2.4) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), stanchionMat);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.24, 0.15), stanchionMat);
         post.position.set(rx, 0.44, pz);
         post.castShadow = true;
+        addInkOutline(post);
         this.worldRoot.add(post);
       }
     });
 
     // Subtle painted airport apron safety stripes flanking the conveyor
     const stripeMat = new THREE.MeshBasicMaterial({
-      color: '#facc15',
+      color: '#ffcf2e',
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.72,
       depthWrite: false,
     });
     [-1.78, 1.78].forEach((sx) => {
       for (let sz = -2.7; sz <= 5.4; sz += 1.35) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.72), stripeMat);
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.72), stripeMat);
         dash.rotation.x = -Math.PI / 2;
         dash.position.set(sx, 0.015, sz);
         this.worldRoot.add(dash);
@@ -442,7 +627,7 @@ export class GameScene {
     const emitterPad = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 3.0),
       new THREE.MeshBasicMaterial({
-        color: '#1e293b',
+        color: '#1b1f3e',
         transparent: true,
         opacity: 0.12,
         depthWrite: false,
@@ -452,48 +637,74 @@ export class GameScene {
     emitterPad.position.set(0, 0.012, -4.45);
     this.worldRoot.add(emitterPad);
 
-    // Tall emitter tunnel building with brushed steel trim, spinning roof fan & tall curtain
+    // Cohesive cartoon-illustrated emitter tunnel building matching X-ray & Check-in props!
     const emitter = new THREE.Group();
     emitter.position.set(0, 0, -4.65);
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(3.45, 2.78, 2.3),
-      new THREE.MeshStandardMaterial({ color: '#f3f5f8', roughness: 0.42 }),
+      new THREE.MeshToonMaterial({ color: '#eef3fb', gradientMap: getToonGradient() }),
     );
     body.position.y = 1.39;
     body.castShadow = true;
     body.receiveShadow = true;
+    addInkOutline(body);
     emitter.add(body);
 
-    // Base skirt trim + brushed steel roof cornice
+    // Crisp signature cobalt-blue airport trim stripe wrapping the upper housing (matches prop_2 & prop_5!)
+    const accentStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(3.49, 0.24, 2.34),
+      new THREE.MeshToonMaterial({ color: '#2b82f6', gradientMap: getToonGradient() }),
+    );
+    accentStripe.position.y = 2.48;
+    addInkOutline(accentStripe);
+    emitter.add(accentStripe);
+
+    // Base skirt trim + brushed steel roof cornice with crisp ink outlines
     const baseTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(3.56, 0.24, 2.42),
+      new THREE.BoxGeometry(3.58, 0.24, 2.44),
       steelWallMat,
     );
     baseTrim.position.y = 0.12;
+    addInkOutline(baseTrim);
     emitter.add(baseTrim);
 
     const roofTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(3.58, 0.2, 2.44),
+      new THREE.BoxGeometry(3.62, 0.22, 2.46),
       steelWallMat,
     );
-    roofTrim.position.y = 2.68;
+    roofTrim.position.y = 2.72;
     roofTrim.castShadow = true;
+    addInkOutline(roofTrim);
     emitter.add(roofTrim);
 
-    // Subtle dark brushed-steel portal frame around the taller mouth opening
+    // Subtle dark-navy portal frame around the taller mouth opening
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.14, 0.18), stanchionMat);
     frameTop.position.set(0, 2.34, 1.16);
+    addInkOutline(frameTop);
     emitter.add(frameTop);
     [-1.3, 1.3].forEach((fx) => {
       const frameSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.26, 0.18), stanchionMat);
       frameSide.position.set(fx, 1.15, 1.16);
+      addInkOutline(frameSide);
       emitter.add(frameSide);
+    });
+
+    // Three clean scanner status LEDs above tunnel mouth (matching X-ray scanner prop_2!)
+    const ledColors = ['#ef4444', '#facc15', '#22c55e'];
+    ledColors.forEach((col, li) => {
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 12, 10),
+        new THREE.MeshBasicMaterial({ color: col }),
+      );
+      led.position.set(-0.3 + li * 0.3, 2.48, 1.2);
+      addInkOutline(led, 28, 1.28);
+      emitter.add(led);
     });
 
     // Tall dark tunnel mouth (height 2.16 -> ample headroom for all luggage sprites!)
     const mouth = new THREE.Mesh(
       new THREE.BoxGeometry(2.46, 2.16, 0.2),
-      new THREE.MeshStandardMaterial({ color: '#141726', roughness: 0.88 }),
+      new THREE.MeshBasicMaterial({ color: '#111528' }),
     );
     mouth.position.set(0, 1.16, 1.1);
     emitter.add(mouth);
@@ -504,6 +715,7 @@ export class GameScene {
       steelWallMat,
     );
     mountBar.position.set(0, 2.24, 1.24);
+    addInkOutline(mountBar);
     emitter.add(mountBar);
 
     // 7 tall overlapping solid black rubber curtain strips (hangs y=2.24 -> y=0.28!)
@@ -516,13 +728,14 @@ export class GameScene {
 
       const mat = new THREE.MeshStandardMaterial({
         color: i % 2 === 0 ? '#11141c' : '#090b10',
-        roughness: 0.48,
-        metalness: 0.14,
+        roughness: 0.44,
+        metalness: 0.1,
       });
       const stripMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.96, 0.044), mat);
       stripMesh.position.y = -0.98; // hangs straight down from hinge
       stripMesh.castShadow = true;
       stripMesh.receiveShadow = true;
+      addInkOutline(stripMesh, 35);
       pivot.add(stripMesh);
 
       this.curtainStrips.push({
@@ -535,52 +748,69 @@ export class GameScene {
       emitter.add(pivot);
     }
 
-    // Mini status screen on roof
+    // Illustrated status screen on roof matching Departures & X-ray screens
+    const screenTex = createEmitterScreenTexture();
     const screen = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.08, 0.56),
-      new THREE.MeshStandardMaterial({ color: '#242236', roughness: 0.3 }),
+      new THREE.BoxGeometry(1.06, 0.1, 0.62),
+      new THREE.MeshBasicMaterial({ map: screenTex }),
     );
-    screen.position.set(-0.75, 2.8, 0.45);
+    screen.position.set(-0.72, 2.86, 0.42);
+    addInkOutline(screen);
     emitter.add(screen);
 
-    // Vent slats
-    const ventMat = new THREE.MeshStandardMaterial({ color: '#243041', roughness: 0.6 });
+    // Clean cel-shaded vent slats
+    const ventMat = new THREE.MeshToonMaterial({ color: '#31405e', gradientMap: getToonGradient() });
     for (let v = 0; v < 4; v++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.08), ventMat);
-      slat.position.set(0.75, 2.8, -0.55 + v * 0.22);
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.07, 0.09), ventMat);
+      slat.position.set(0.75, 2.86, -0.55 + v * 0.22);
+      addInkOutline(slat);
       emitter.add(slat);
     }
 
-    // Spinning roof fan
+    // Spinning roof fan with bold amber cel-shaded blades & ink outline
     this.emitterFan = new THREE.Group();
-    this.emitterFan.position.set(-0.85, 2.83, -0.45);
+    this.emitterFan.position.set(-0.85, 2.89, -0.45);
     const hub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12),
-      new THREE.MeshStandardMaterial({ color: '#262335', roughness: 0.4 }),
+      stanchionMat,
     );
+    addInkOutline(hub, 28, 1.18);
     this.emitterFan.add(hub);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: '#f5a623', roughness: 0.35 });
+    const bladeMat = new THREE.MeshToonMaterial({ color: '#ffbf21', gradientMap: getToonGradient() });
     for (let b = 0; b < 4; b++) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.96), bladeMat);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.96), bladeMat);
       blade.rotation.y = (b * Math.PI) / 2 + Math.PI / 4;
+      addInkOutline(blade);
       this.emitterFan.add(blade);
     }
     emitter.add(this.emitterFan);
     this.worldRoot.add(emitter);
 
-    // Bottom drop / contraband reject chute with steel surround
+    // Bottom drop / contraband reject chute with clean outlined steel surround & safety hazard lip
     const chuteFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.45, 1.7),
+      new THREE.BoxGeometry(3.26, 0.45, 1.72),
       steelWallMat,
     );
     chuteFrame.position.set(0, 0.2, 6.7);
     chuteFrame.receiveShadow = true;
+    addInkOutline(chuteFrame);
     this.worldRoot.add(chuteFrame);
-    const chuteHole = new THREE.Mesh(
-      new THREE.BoxGeometry(2.45, 0.5, 1.2),
-      new THREE.MeshStandardMaterial({ color: '#1b1629', roughness: 0.9 }),
+
+    const hazardTex = createHazardLipTexture();
+    const chuteLip = new THREE.Mesh(
+      new THREE.BoxGeometry(2.62, 0.08, 0.18),
+      new THREE.MeshBasicMaterial({ map: hazardTex }),
     );
-    chuteHole.position.set(0, 0.22, 6.72);
+    chuteLip.position.set(0, 0.44, 6.02);
+    addInkOutline(chuteLip);
+    this.worldRoot.add(chuteLip);
+
+    const chuteHole = new THREE.Mesh(
+      new THREE.BoxGeometry(2.45, 0.5, 1.16),
+      new THREE.MeshBasicMaterial({ color: '#13172b' }),
+    );
+    chuteHole.position.set(0, 0.22, 6.74);
+    addInkOutline(chuteHole);
     this.worldRoot.add(chuteHole);
 
     // Active target highlight ring gliding under the next bag to sort
@@ -755,64 +985,67 @@ export class GameScene {
           : [-0.95, 1.55, 4.05];
 
     const steelWallMat = new THREE.MeshStandardMaterial({
-      color: '#dfe6ee',
+      color: '#eaf1f8',
       map: this.steelTex,
-      roughness: 0.3,
-      metalness: 0.78,
+      roughness: 0.34,
+      metalness: 0.32,
     });
     const steelTubeMat = new THREE.MeshStandardMaterial({
-      color: '#eef3f9',
-      roughness: 0.16,
-      metalness: 0.88,
+      color: '#f2f7fc',
+      map: this.steelTex,
+      roughness: 0.24,
+      metalness: 0.38,
     });
-    const stanchionMat = new THREE.MeshStandardMaterial({
-      color: '#3b4658',
-      roughness: 0.36,
-      metalness: 0.65,
+    const stanchionMat = new THREE.MeshToonMaterial({
+      color: '#31405e',
+      gradientMap: getToonGradient(),
     });
     const blackCurtainEven = new THREE.MeshStandardMaterial({
       color: '#11141c',
-      roughness: 0.5,
-      metalness: 0.12,
+      roughness: 0.44,
+      metalness: 0.1,
     });
     const blackCurtainOdd = new THREE.MeshStandardMaterial({
       color: '#090b10',
-      roughness: 0.5,
-      metalness: 0.12,
+      roughness: 0.44,
+      metalness: 0.1,
     });
 
     defs.forEach((def) => {
       const z = rowZs[def.row] ?? 1.0;
       const xDir: -1 | 1 = def.side === 'left' ? -1 : 1;
-      const tex = createChevronTexture(def.color, 'rgba(255,255,255,0.68)', def.side);
+      const tex = createChevronTexture(def.color, 'rgba(255,255,255,0.78)', def.side);
       tex.repeat.set(2.3, 1);
 
       const beltMesh = new THREE.Mesh(
         new THREE.BoxGeometry(5.8, 0.28, 1.55),
-        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.48 }),
+        new THREE.MeshToonMaterial({ map: tex, gradientMap: getToonGradient() }),
       );
       beltMesh.position.set(xDir * 4.05, 0.14, z);
       beltMesh.receiveShadow = true;
       beltMesh.userData = { beltId: def.id };
       this.beltsGroup.add(beltMesh);
 
-      // Brushed stainless-steel side belt railings + tubular chrome top rails + brackets
+      // Brushed stainless-steel side belt railings + tubular chrome top rails + brackets (all ink-outlined!)
       [-0.85, 0.85].forEach((rz) => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.34, 0.15), steelWallMat);
         rail.position.set(xDir * 4.05, 0.2, z + rz);
         rail.castShadow = true;
         rail.receiveShadow = true;
+        addInkOutline(rail);
         this.beltsGroup.add(rail);
 
         const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 5.95, 12), steelTubeMat);
         topTube.rotation.z = Math.PI / 2;
         topTube.position.set(xDir * 4.05, 0.49, z + rz);
         topTube.castShadow = true;
+        addInkOutline(topTube, 28, 1.24);
         this.beltsGroup.add(topTube);
 
         [-2.4, -0.6, 1.2, 2.5].forEach((px) => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.12), stanchionMat);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.13), stanchionMat);
           post.position.set(xDir * 4.05 + px, 0.38, z + rz);
+          addInkOutline(post);
           this.beltsGroup.add(post);
         });
       });
@@ -820,20 +1053,25 @@ export class GameScene {
       // Arch gantry pillar holding solid black side rubber curtain + projected city/flag sign
       const gantry = new THREE.Group();
       gantry.position.set(xDir * 3.15, 0, z);
-      const pillarMat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.35 });
+      const pillarMat = new THREE.MeshToonMaterial({ color: def.color, gradientMap: getToonGradient() });
       const legF = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.4, 0.28), pillarMat);
       legF.position.set(0, 0.7, 0.92);
       legF.castShadow = true;
+      addInkOutline(legF);
       gantry.add(legF);
-      const legB = legF.clone();
-      legB.position.z = -0.92;
+      const legB = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.4, 0.28), pillarMat);
+      legB.position.set(0, 0.7, -0.92);
+      legB.castShadow = true;
+      addInkOutline(legB);
       gantry.add(legB);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 2.12), steelWallMat);
       bar.position.set(0, 1.45, 0);
       bar.castShadow = true;
+      addInkOutline(bar);
       gantry.add(bar);
       const barCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 2.14), steelTubeMat);
       barCap.position.set(0, 1.58, 0);
+      addInkOutline(barCap);
       gantry.add(barCap);
 
       // Solid black hanging side-belt chute strips along both sides of the conveyor
@@ -845,6 +1083,7 @@ export class GameScene {
         );
         flap.position.set(xDir * -0.04, 0.85, cz);
         flap.castShadow = true;
+        addInkOutline(flap, 35);
         gantry.add(flap);
       }
 

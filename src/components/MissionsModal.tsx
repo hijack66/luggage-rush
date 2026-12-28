@@ -135,7 +135,7 @@ export function MissionsModal({
                     title={`${ap.city}, ${ap.country}${earned ? ` (${stars}★)` : ''}`}
                   >
                     <CountryFlag flag={ap.flag} size={22} title={ap.country} />
-                    <span className="passport-city">{ap.city.slice(0, 6)}</span>
+                    <span className="passport-city">{ap.city}</span>
                     {earned && <span className="passport-star">{stars}★</span>}
                   </div>
                 );

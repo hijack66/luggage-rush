@@ -1,5 +1,6 @@
 import { Plane } from 'lucide-react';
 import { AIRPORTS, SPECIAL_DESCRIPTIONS } from '../game/airports';
+import type { TranslationPack } from '../game/i18n';
 import { getTierUnlockForStage } from '../game/spriteCatalog';
 import type { AirportStage } from '../game/types';
 import { CountryFlag } from './CountryFlag';
@@ -8,6 +9,8 @@ import { ShapeBadge } from './ShapeBadge';
 interface BriefingModalProps {
   airport: AirportStage;
   playerName: string;
+  t: TranslationPack;
+  isRtl: boolean;
   colorblindShapes: boolean;
   onStart: () => void;
   onBack: () => void;
@@ -79,6 +82,8 @@ export function MiniQRSVG({ seed }: { seed: number }) {
 export function BriefingModal({
   airport,
   playerName,
+  t,
+  isRtl,
   colorblindShapes,
   onStart,
   onBack,
@@ -91,7 +96,7 @@ export function BriefingModal({
 
   return (
     <div className="modal-backdrop">
-      <div className="boarding-card">
+      <div className="boarding-card" dir={isRtl ? 'rtl' : 'ltr'}>
         {/* Airline Branding Header */}
         <div
           className="bp-header"
@@ -105,14 +110,14 @@ export function BriefingModal({
             <span className="bp-badge-class">EXPRESS</span>
           </div>
           <span className="bp-stage-pill">
-            STAGE {airport.stage}/{AIRPORTS.length}
+            {t.stageOf.toUpperCase()} {airport.stage}/{AIRPORTS.length}
           </span>
         </div>
 
         {/* Route Banner */}
-        <div className="bp-route-row">
+        <div className="bp-route-row" dir="ltr">
           <div className="bp-airport-col">
-            <span className="bp-field-label">DEPARTURE</span>
+            <span className="bp-field-label">{t.departure}</span>
             <div className="bp-city-line">
               <CountryFlag flag={airport.flag} size={20} title={airport.country} />
               <strong>{airport.city}</strong>
@@ -125,13 +130,14 @@ export function BriefingModal({
           </div>
 
           <div className="bp-airport-col right">
-            <span className="bp-field-label">DESTINATION</span>
+            <span className="bp-field-label">{t.destination}</span>
             <div className="bp-city-line right">
               <CountryFlag flag={primaryDest.flag} size={20} title={primaryDest.city} />
               <strong>{primaryDest.city}</strong>
             </div>
             <span className="bp-airport-sub">
-              +{Math.max(0, airport.belts.length - 1)} more {airport.belts.length > 2 ? 'belts' : 'belt'}
+              +{Math.max(0, airport.belts.length - 1)}{' '}
+              {airport.belts.length > 2 ? t.moreBelts : t.moreBelt}
             </span>
           </div>
         </div>
@@ -139,29 +145,29 @@ export function BriefingModal({
         {/* Realistic Boarding Info Grid */}
         <div className="bp-meta-grid">
           <div className="bp-meta-cell wide">
-            <span className="bp-field-label">PASSENGER</span>
+            <span className="bp-field-label">{t.passenger}</span>
             <span className="bp-field-val" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {displayName}
             </span>
           </div>
           <div className="bp-meta-cell">
-            <span className="bp-field-label">FLIGHT</span>
+            <span className="bp-field-label">{t.flight}</span>
             <span className="bp-field-val">{meta.flight}</span>
           </div>
           <div className="bp-meta-cell">
-            <span className="bp-field-label">GATE</span>
+            <span className="bp-field-label">{t.gate}</span>
             <span className="bp-field-val">{meta.gate}</span>
           </div>
           <div className="bp-meta-cell">
-            <span className="bp-field-label">BOARDING</span>
+            <span className="bp-field-label">{t.boarding}</span>
             <span className="bp-field-val">{meta.boarding}</span>
           </div>
           <div className="bp-meta-cell">
-            <span className="bp-field-label">SEAT</span>
+            <span className="bp-field-label">{t.seat}</span>
             <span className="bp-field-val">{meta.seat}</span>
           </div>
           <div className="bp-meta-cell">
-            <span className="bp-field-label">GROUP</span>
+            <span className="bp-field-label">{t.group}</span>
             <span className="bp-field-val bp-group-chip">{meta.group}</span>
           </div>
         </div>
@@ -175,9 +181,7 @@ export function BriefingModal({
 
         {/* Sort Belts Legend + Goals */}
         <div className="bp-body">
-          <p className="bp-goal-line">
-            Goal: <strong>{airport.targetScore}</strong> pts &amp; <strong>×{airport.targetChain}</strong> chain for <strong>5★</strong> · Hit <strong>×5</strong> for FEVER 2×
-          </p>
+          <p className="bp-goal-line">{t.briefingGoal}</p>
 
           <div className="belt-legend-grid">
             {airport.belts.map((b) => (
@@ -214,20 +218,23 @@ export function BriefingModal({
           {introSpec && (
             <div className="special-callout">
               <span className="special-callout-badge" style={{ background: introSpec.color }}>
-                {introSpec.badge}
+                {airport.introduces === 'airport_item' ? t.airportItemChip : introSpec.badge}
               </span>
               <span className="special-callout-text">
-                <strong>New: {introSpec.title}</strong> — {introSpec.text}
+                <strong>
+                  {airport.introduces === 'airport_item' ? t.airportItemSub : introSpec.title}
+                </strong>{' '}
+                — {airport.introduces === 'airport_item' ? t.airportItemHint : introSpec.text}
               </span>
             </div>
           )}
 
           {/* Barcode & QR Stub */}
-          <div className="bp-code-strip">
+          <div className="bp-code-strip" dir="ltr">
             <div className="bp-barcode-wrap">
               <BarcodeSVG seed={airport.stage} />
               <span className="bp-code-caption">
-                {meta.flight} · {meta.gate} · {airport.totalBags} BAGS
+                {meta.flight} · {meta.gate} · {airport.totalBags} {t.bagsLabel.toUpperCase()}
               </span>
             </div>
             <MiniQRSVG seed={airport.stage} />
@@ -239,7 +246,7 @@ export function BriefingModal({
             style={{ width: '100%' }}
             onClick={onStart}
           >
-            Let the rush begin!
+            {t.letRushBegin}
           </button>
 
           <button
@@ -247,7 +254,7 @@ export function BriefingModal({
             style={{ width: '100%', marginTop: 8, padding: '10px 18px', fontSize: '0.92rem' }}
             onClick={onBack}
           >
-            Back to world map
+            {t.backToMap}
           </button>
         </div>
       </div>

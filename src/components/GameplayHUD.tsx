@@ -1,4 +1,5 @@
-import { Flame, Pause, Plane, ShieldAlert, Zap } from 'lucide-react';
+import { Flame, Pause, Plane, ShieldAlert, ShieldCheck, Zap } from 'lucide-react';
+import type { TranslationPack } from '../game/i18n';
 import { MapLandmarkSVG } from '../game/mapLandmarks';
 import type { AirportStage, HudSnapshot } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
@@ -8,6 +9,7 @@ import { ShapeBadge } from './ShapeBadge';
 interface GameplayHUDProps {
   hud: HudSnapshot;
   airport?: AirportStage;
+  t: TranslationPack;
   colorblindShapes: boolean;
   isInteractive: boolean;
   onPause: () => void;
@@ -18,6 +20,7 @@ interface GameplayHUDProps {
 export function GameplayHUD({
   hud,
   airport,
+  t,
   colorblindShapes,
   isInteractive,
   onPause,
@@ -62,7 +65,7 @@ export function GameplayHUD({
           </div>
         </div>
 
-        <button id="btn-pause" className="pause-btn" onClick={onPause} aria-label="Pause game">
+        <button id="btn-pause" className="pause-btn" onClick={onPause} aria-label={t.paused}>
           <Pause size={20} fill="currentColor" />
         </button>
       </div>
@@ -117,16 +120,25 @@ export function GameplayHUD({
         {hud.tags.map((tag) => {
           const isMysteryHidden = tag.special === 'mystery' && !tag.revealed;
           const isContraband = tag.special === 'contraband';
-          const glowColor = isContraband
-            ? 'rgba(239, 44, 86, 0.58)'
-            : isMysteryHidden
-              ? 'rgba(139, 70, 245, 0.52)'
-              : `${tag.color}88`;
+          const isAirportItem = tag.special === 'airport_item';
+          const glowColor = isAirportItem
+            ? 'rgba(71, 85, 105, 0.5)'
+            : isContraband
+              ? 'rgba(239, 44, 86, 0.58)'
+              : isMysteryHidden
+                ? 'rgba(139, 70, 245, 0.52)'
+                : `${tag.color}88`;
           return (
             <div
               key={tag.id}
               className={`floating-bag-tag tag-below ${tag.isActive ? 'active' : ''} ${
-                isContraband ? 'contraband' : isMysteryHidden ? 'mystery' : tag.special
+                isAirportItem
+                  ? 'airport-item'
+                  : isContraband
+                    ? 'contraband'
+                    : isMysteryHidden
+                      ? 'mystery'
+                      : tag.special
               }`}
               style={{
                 left: tag.x,
@@ -137,15 +149,22 @@ export function GameplayHUD({
               <div
                 className="tag-pill"
                 style={{
+                  background: isAirportItem ? '#334155' : undefined,
+                  color: isAirportItem ? '#f8fafc' : undefined,
                   boxShadow: tag.isActive
                     ? `0 0 18px 4px ${glowColor}, 0 6px 16px rgba(17, 13, 38, 0.28), 0 0 0 3px #ffffff`
                     : `0 0 12px 2px ${glowColor}, 0 5px 12px rgba(17, 13, 38, 0.22), 0 0 0 2.5px #fffdf8`,
                 }}
               >
-                {isContraband ? (
+                {isAirportItem ? (
+                  <>
+                    <ShieldCheck size={14} color="#38bdf8" />
+                    <span>{t.airportItemChip}</span>
+                  </>
+                ) : isContraband ? (
                   <>
                     <ShieldAlert size={14} />
-                    <span>X-RAY</span>
+                    <span>{t.contrabandLabel}</span>
                   </>
                 ) : isMysteryHidden ? (
                   <span>? ? ?</span>
@@ -162,6 +181,9 @@ export function GameplayHUD({
                 )}
               </div>
 
+              {isAirportItem && (
+                <span className="tag-special-badge airport-pass">{t.airportItemSub}</span>
+              )}
               {tag.special === 'vip' && (
                 <>
                   <div className="tag-vip-bar">

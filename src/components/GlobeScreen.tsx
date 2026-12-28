@@ -4,8 +4,6 @@ import {
   ChevronRight,
   Coins,
   Lock,
-  Maximize2,
-  Minimize2,
   Plane,
   Play,
   SlidersHorizontal,
@@ -16,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AIRPORTS, REGIONS } from '../game/airports';
 import { audio } from '../game/audio';
+import type { TranslationPack } from '../game/i18n';
 import type { StageRecord } from '../game/types';
 import { CountryFlag } from './CountryFlag';
 import { WorldMapView, type WorldMapHandle } from './WorldMapView';
@@ -26,10 +25,10 @@ interface GlobeScreenProps {
   coins: number;
   equippedSkin: string;
   stageRecords: Record<string, StageRecord>;
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
+  t: TranslationPack;
+  isRtl: boolean;
   onSelectStage: (stage: number) => void;
-  onFly: (stage: number) => void;
+  onOpenAirport: (stage: number) => void;
   onQuickStart: () => void;
   onOpenShop: () => void;
   onOpenSettings: () => void;
@@ -41,10 +40,10 @@ export function GlobeScreen({
   coins,
   equippedSkin,
   stageRecords,
-  isFullscreen,
-  onToggleFullscreen,
+  t,
+  isRtl,
   onSelectStage,
-  onFly,
+  onOpenAirport,
   onQuickStart,
   onOpenShop,
   onOpenSettings,
@@ -67,14 +66,14 @@ export function GlobeScreen({
 
   return (
     <div className="globe-screen world-map-bg">
-      {/* Top Bar */}
+      {/* Top Bar — always fullscreen, clean Settings button only */}
       <div className="globe-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             id="btn-globe-shop"
             className="globe-progress-pill shop-chip"
             onClick={onOpenShop}
-            aria-label="Open luggage shop"
+            aria-label={t.shop}
           >
             <Store size={15} />
             <Coins size={14} color="#e09a00" fill="#ffcf2e" />
@@ -88,24 +87,14 @@ export function GlobeScreen({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <button
-            id="btn-fullscreen"
-            className="icon-fab sm"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-          >
-            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-          </button>
-          <button
-            id="btn-globe-settings"
-            className="icon-fab sm"
-            onClick={onOpenSettings}
-            aria-label="Open settings"
-          >
-            <SlidersHorizontal size={19} />
-          </button>
-        </div>
+        <button
+          id="btn-globe-settings"
+          className="icon-fab sm"
+          onClick={onOpenSettings}
+          aria-label={t.settings}
+        >
+          <SlidersHorizontal size={19} />
+        </button>
       </div>
 
       {/* Spacious Bright Illustrated 2.5D World Map */}
@@ -142,7 +131,7 @@ export function GlobeScreen({
       </div>
 
       {/* Bottom Stage Card with Region Tabs + 5 Stars + Actions */}
-      <div className="globe-card ui-interactive">
+      <div className="globe-card ui-interactive" dir={isRtl ? 'rtl' : 'ltr'}>
         <div className="region-tabs" role="tablist" aria-label="World regions">
           {REGIONS.map((reg) => {
             const active = airport.region === reg.id;
@@ -157,18 +146,18 @@ export function GlobeScreen({
                   onSelectStage(reg.startStage);
                 }}
               >
-                <span>{reg.label}</span>
+                <span>{t.regions[reg.id] ?? reg.label}</span>
               </button>
             );
           })}
         </div>
 
         <p className="globe-card-stage">
-          Stage {airport.stage} of {AIRPORTS.length} · {totalStars}/{AIRPORTS.length * 5}★
-          {isLocked && ' · Locked'}
+          {t.stageOf} {airport.stage} / {AIRPORTS.length} · {totalStars}/{AIRPORTS.length * 5}★
+          {isLocked && ` · ${t.locked}`}
         </p>
 
-        <div className="globe-card-nav">
+        <div className="globe-card-nav" dir="ltr">
           <button
             id="btn-globe-prev"
             className="nav-circle-btn"
@@ -180,7 +169,10 @@ export function GlobeScreen({
           </button>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 className="globe-card-title" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <h2
+              className="globe-card-title"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            >
               <CountryFlag flag={airport.flag} size={24} title={airport.country} />
               <span>{airport.city}</span>
             </h2>
@@ -213,26 +205,30 @@ export function GlobeScreen({
         </div>
 
         <p className="globe-card-meta">
-          {airport.belts.length} belts · {airport.totalBags} bags ·{' '}
-          {record ? `Best: ${record.bestScore}` : `Goal: ${airport.targetScore} pts`}
+          {airport.belts.length} {t.beltsLabel} · {airport.totalBags} {t.bagsLabel} ·{' '}
+          {record ? `${t.bestLabel}: ${record.bestScore}` : `${t.goalLabel}: ${airport.targetScore}`}
         </p>
 
         <div className="globe-cta-stack">
           <button
-            id="btn-fly-airport"
+            id="btn-open-airport"
             className={`toy-btn globe-card-cta ${isLocked ? 'toy-btn-locked' : 'toy-btn-primary'}`}
             disabled={isLocked}
-            onClick={() => onFly(airport.stage)}
+            onClick={() => onOpenAirport(airport.stage)}
           >
             {isLocked ? (
               <>
                 <Lock size={18} />
-                <span>Clear Stage {airport.stage - 1} first</span>
+                <span>
+                  {t.clearStageFirst} {airport.stage - 1}
+                </span>
               </>
             ) : (
               <>
                 <Plane size={19} />
-                <span>Fly to {airport.city}</span>
+                <span>
+                  {t.sendBagsTo} {airport.city}
+                </span>
               </>
             )}
           </button>
@@ -246,7 +242,9 @@ export function GlobeScreen({
             >
               <Play size={15} fill="currentColor" />
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                Tap to start <CountryFlag flag={highestUnlocked.flag} size={16} title={highestUnlocked.country} /> {highestUnlocked.city}
+                {t.startCity}{' '}
+                <CountryFlag flag={highestUnlocked.flag} size={16} title={highestUnlocked.country} />{' '}
+                {highestUnlocked.city}
               </span>
             </button>
           )}

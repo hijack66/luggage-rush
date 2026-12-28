@@ -185,3 +185,68 @@ export function buildAirportProp(propId: string, maxWorld: number): THREE.Group 
   mat.needsUpdate = true;
   return group;
 }
+
+// Progressive pool of airport-owned items that must pass through the belt untouched!
+export function pickAirportItemPropForStage(stageNum: number): string {
+  const pool: string[] = ['prop_10', 'prop_3']; // Terminal plant, empty push trolley (Stage 1+)
+  if (stageNum >= 4) pool.push('prop_6', 'prop_16'); // Queue stanchion, baggage scale
+  if (stageNum >= 7) pool.push('prop_15', 'prop_20'); // Floor scrubber, safety cone cart
+  if (stageNum >= 12) pool.push('prop_9', 'prop_7'); // Gate signpost, terminal bench
+  if (stageNum >= 18) pool.push('prop_11', 'prop_17'); // Tug tractor, belt loader truck
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function buildAirportItemOnBelt(propId: string): SpriteBagHandle {
+  const group = new THREE.Group();
+
+  const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(1.06, 0.72, 1);
+  shadow.position.y = 0.03;
+  group.add(shadow);
+
+  // Distinct cool slate-blue pass-through floor ring (visual cue: airport-owned, do NOT sort!)
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.84, 24),
+    new THREE.MeshBasicMaterial({
+      color: '#475569',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+    }),
+  );
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.05;
+  group.add(halo);
+
+  const maxWorld = 1.46;
+  const spriteMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    alphaTest: 0.2,
+    side: THREE.DoubleSide,
+  });
+  const spriteMesh = new THREE.Mesh(planeGeo, spriteMat);
+  spriteMesh.scale.set(maxWorld * 0.92, maxWorld * 0.92, 1);
+  spriteMesh.rotation.x = -0.58;
+  spriteMesh.position.set(0, 0.62, 0);
+  group.add(spriteMesh);
+
+  const applyAspect = (iw: number, ih: number) => {
+    if (!iw || !ih) return;
+    if (iw >= ih) {
+      const h = maxWorld * (ih / iw);
+      spriteMesh.scale.set(maxWorld, h, 1);
+      spriteMesh.position.y = h * 0.44;
+    } else {
+      const w = maxWorld * (iw / ih);
+      spriteMesh.scale.set(w, maxWorld, 1);
+      spriteMesh.position.y = maxWorld * 0.44;
+    }
+  };
+
+  spriteMat.map = getPngTexture(resolvePropUrl(propId), applyAspect);
+  spriteMat.needsUpdate = true;
+
+  return { group, spriteMesh, halo };
+}
+

@@ -6,7 +6,13 @@ export type ShapeKind =
   | 'diamond'
   | 'hex';
 
-export type SpecialKind = 'normal' | 'vip' | 'mystery' | 'fragile' | 'contraband';
+export type SpecialKind =
+  | 'normal'
+  | 'vip'
+  | 'mystery'
+  | 'fragile'
+  | 'contraband'
+  | 'airport_item';
 
 export type BagModelKind =
   | 'suitcase'
@@ -127,6 +133,7 @@ export interface StageRecord {
 
 export interface SaveData {
   playerName: string;
+  language: 'en' | 'tr' | 'fa' | 'ar' | 'es' | 'fr';
   unlockedStage: number; // 1..30
   coins: number;
   unlockedSkins: string[];

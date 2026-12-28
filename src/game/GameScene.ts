@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { AIRPORTS } from './airports';
 import { audio } from './audio';
 import { buildLandmark } from './landmarks';
-import { buildAirportProp, buildSpriteBag, type SpriteBagHandle } from './spriteBagBuilder';
+import {
+  buildAirportItemOnBelt,
+  buildAirportProp,
+  buildSpriteBag,
+  pickAirportItemPropForStage,
+  type SpriteBagHandle,
+} from './spriteBagBuilder';
 import { pickSpriteForStage } from './spriteCatalog';
 import type {
   AirportStage,
@@ -928,7 +934,11 @@ export class GameScene {
       special = 'fragile';
     }
 
-    const visual = buildSpriteBag(sprite.id, special);
+    const isAirportItem = special === 'airport_item';
+    const propId = isAirportItem ? pickAirportItemPropForStage(this.stage.stage) : '';
+    const visual = isAirportItem
+      ? buildAirportItemOnBelt(propId)
+      : buildSpriteBag(sprite.id, special);
     visual.group.position.set(0, 0.3, this.spawnZ);
     this.bagsGroup.add(visual.group);
 
@@ -937,16 +947,16 @@ export class GameScene {
 
     this.bags.push({
       id: this.nextBagId++,
-      beltId: special === 'contraband' ? '__reject__' : belt.id,
-      city: special === 'contraband' ? 'REJECT' : belt.city,
-      flag: special === 'contraband' ? '🚫' : belt.flag,
-      color: special === 'contraband' ? '#ef2c56' : belt.color,
-      textColor: special === 'contraband' ? '#ffffff' : belt.textColor,
+      beltId: isAirportItem ? '__pass__' : special === 'contraband' ? '__reject__' : belt.id,
+      city: isAirportItem ? '' : special === 'contraband' ? 'REJECT' : belt.city,
+      flag: isAirportItem ? '' : special === 'contraband' ? '🚫' : belt.flag,
+      color: isAirportItem ? '#475569' : special === 'contraband' ? '#ef2c56' : belt.color,
+      textColor: isAirportItem || special === 'contraband' ? '#ffffff' : belt.textColor,
       shape: belt.shape,
       special,
       revealed: special !== 'mystery',
       visual,
-      bonusCoins: sprite.bonusCoins ?? 0,
+      bonusCoins: isAirportItem ? 0 : (sprite.bonusCoins ?? 0),
       z: this.spawnZ,
       x: 0,
       y: 0.3,
@@ -957,7 +967,7 @@ export class GameScene {
       bobPhase: Math.random() * Math.PI * 2,
       vipTimer: vipMax,
       vipMax,
-      spriteId: sprite.id,
+      spriteId: isAirportItem ? propId : sprite.id,
     });
   }
 
@@ -967,7 +977,10 @@ export class GameScene {
     bag.sortT = 0;
     bag.sortStartX = bag.x;
     bag.sortStartZ = bag.z;
-    bag.wrongSort = bag.special === 'contraband' || bag.beltId !== belt.def.id;
+    bag.wrongSort =
+      bag.special === 'contraband' ||
+      bag.special === 'airport_item' ||
+      bag.beltId !== belt.def.id;
     this.draggingBag = null;
 
     if (this.mode === 'gameplay') {
@@ -1029,7 +1042,11 @@ export class GameScene {
         this.burnBoardingPass(
           bag.x,
           bag.z,
-          bag.special === 'contraband' ? 'Contraband!' : 'Wrong belt!',
+          bag.special === 'airport_item'
+            ? 'Let airport items pass!'
+            : bag.special === 'contraband'
+              ? 'Contraband!'
+              : 'Wrong belt!',
         );
       }
       this.processedCount++;
@@ -1277,6 +1294,13 @@ export class GameScene {
     this.hoveredBeltId = null;
 
     if (this.mode !== 'gameplay' || this.phase !== 'active' || bag.state !== 'riding') return;
+
+    // Tapped an Airport Item -> penalty! Players must leave it untouched to pass!
+    if (!this.dragPointerMoved && bag.special === 'airport_item') {
+      this.burnBoardingPass(bag.x, bag.z, 'Let airport items pass!');
+      this.checkStageOutcome();
+      return;
+    }
 
     // Tapped a Contraband bag -> instantly reject!
     if (!this.dragPointerMoved && bag.special === 'contraband') {
@@ -1540,7 +1564,18 @@ export class GameScene {
             b.state = 'falling';
             b.sortT = 0;
             audio.playLuggageDrop();
-            if (b.special === 'contraband') {
+            if (b.special === 'airport_item') {
+              // Correctly allowed airport-owned equipment to pass untouched!
+              this.chain++;
+              this.bestChain = Math.max(this.bestChain, this.chain);
+              this.sortedCorrect++;
+              const pts = this.feverActive ? 240 : 120;
+              this.score += pts;
+              this.coinsEarned += 6;
+              audio.playCorrect(this.chain, false);
+              this.spawnParticles(0, 0.9, this.dropZ - 0.8, '#10b981', 10);
+              this.addPopup(0, 1.45, this.dropZ - 0.8, `+${pts}`, '#10b981', 'Passed safely!');
+            } else if (b.special === 'contraband') {
               // Safely dropped contraband into the reject bin!
               this.sortedCorrect++;
               const pts = 120;

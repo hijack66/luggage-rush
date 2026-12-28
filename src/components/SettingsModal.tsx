@@ -1,10 +1,16 @@
 import { useState } from 'react';
+import { LANGUAGE_OPTIONS, type LanguageCode, type TranslationPack } from '../game/i18n';
 import type { Settings } from '../game/types';
+import { CountryFlag } from './CountryFlag';
 
 interface SettingsModalProps {
   settings: Settings;
   playerName: string;
+  language: LanguageCode;
+  t: TranslationPack;
+  isRtl: boolean;
   onChangeName: (name: string) => void;
+  onChangeLanguage: (lang: LanguageCode) => void;
   onChange: (next: Settings) => void;
   onResetProgress: () => void;
   onClose: () => void;
@@ -13,7 +19,11 @@ interface SettingsModalProps {
 export function SettingsModal({
   settings,
   playerName,
+  language,
+  t,
+  isRtl,
   onChangeName,
+  onChangeLanguage,
   onChange,
   onResetProgress,
   onClose,
@@ -26,19 +36,20 @@ export function SettingsModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="ticket-card" onClick={(e) => e.stopPropagation()}>
+      <div className="ticket-card" dir={isRtl ? 'rtl' : 'ltr'} onClick={(e) => e.stopPropagation()}>
         <div
           className="ticket-header"
           style={{ background: 'linear-gradient(135deg, #1a2238, #334155)' }}
         >
           <span className="ticket-header-left">NMB Studios</span>
-          <span className="ticket-header-right">Settings</span>
+          <span className="ticket-header-right">{t.settings}</span>
         </div>
 
-        <div className="ticket-body">
+        <div className="ticket-body" style={{ maxHeight: '78dvh', overflowY: 'auto' }}>
+          {/* Passenger Name */}
           <div className="settings-name-box">
             <label htmlFor="settings-name-input" className="setting-label">
-              Passenger name
+              {t.passengerName}
             </label>
             <input
               id="settings-name-input"
@@ -46,22 +57,48 @@ export function SettingsModal({
               maxLength={22}
               value={playerName}
               onChange={(e) => onChangeName(e.target.value)}
-              placeholder="Enter your name"
+              placeholder={t.enterNamePlaceholder}
               className="settings-name-input"
             />
+          </div>
+
+          {/* Language Selection */}
+          <div className="settings-lang-box">
+            <div className="setting-label">{t.language}</div>
+            <div className="setting-desc" style={{ marginBottom: 6 }}>
+              {t.languageDesc}
+            </div>
+            <div className="lang-grid">
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = opt.code === language;
+                return (
+                  <button
+                    key={opt.code}
+                    id={`btn-lang-${opt.code}`}
+                    type="button"
+                    className={`lang-pill ${active ? 'active' : ''}`}
+                    onClick={() => onChangeLanguage(opt.code)}
+                    aria-pressed={active}
+                  >
+                    <CountryFlag flag={opt.flag} size={16} title={opt.label} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="settings-list">
             <div className="setting-row">
               <div>
-                <div className="setting-label">Sound effects</div>
-                <div className="setting-desc">PA chimes, suitcase bumps, pass rips</div>
+                <div className="setting-label">{t.soundEffects}</div>
+                <div className="setting-desc">{t.soundEffectsDesc}</div>
               </div>
               <button
                 id="toggle-sfx"
                 className={`toggle-switch ${settings.sfxEnabled ? 'on' : ''}`}
                 onClick={() => toggle('sfxEnabled')}
-                aria-label="Toggle sound effects"
+                aria-label={t.soundEffects}
               >
                 <span className="toggle-knob" />
               </button>
@@ -69,14 +106,14 @@ export function SettingsModal({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Ambient music</div>
-                <div className="setting-desc">Minimal calm airport atmosphere</div>
+                <div className="setting-label">{t.ambientMusic}</div>
+                <div className="setting-desc">{t.ambientMusicDesc}</div>
               </div>
               <button
                 id="toggle-music"
                 className={`toggle-switch ${settings.musicEnabled ? 'on' : ''}`}
                 onClick={() => toggle('musicEnabled')}
-                aria-label="Toggle music"
+                aria-label={t.ambientMusic}
               >
                 <span className="toggle-knob" />
               </button>
@@ -84,14 +121,14 @@ export function SettingsModal({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Colorblind shapes</div>
-                <div className="setting-desc">Show ● ▲ ■ ★ ◆ ⬟ on tags & belts</div>
+                <div className="setting-label">{t.colorblindShapes}</div>
+                <div className="setting-desc">{t.colorblindShapesDesc}</div>
               </div>
               <button
                 id="toggle-shapes"
                 className={`toggle-switch ${settings.colorblindShapes ? 'on' : ''}`}
                 onClick={() => toggle('colorblindShapes')}
-                aria-label="Toggle colorblind shapes"
+                aria-label={t.colorblindShapes}
               >
                 <span className="toggle-knob" />
               </button>
@@ -99,14 +136,14 @@ export function SettingsModal({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Reduce motion</div>
-                <div className="setting-desc">Calmer bobbing & no screen shake</div>
+                <div className="setting-label">{t.reduceMotion}</div>
+                <div className="setting-desc">{t.reduceMotionDesc}</div>
               </div>
               <button
                 id="toggle-motion"
                 className={`toggle-switch ${settings.reduceMotion ? 'on' : ''}`}
                 onClick={() => toggle('reduceMotion')}
-                aria-label="Toggle reduce motion"
+                aria-label={t.reduceMotion}
               >
                 <span className="toggle-knob" />
               </button>
@@ -114,13 +151,13 @@ export function SettingsModal({
           </div>
 
           <p className="setting-desc" style={{ marginBottom: 12 }}>
-            Belt speed increases automatically as you advance through the 30 airports.
+            {t.beltSpeedAutoNote}
           </p>
 
           <button
             id="btn-reset-progress"
             className={`toy-btn ${confirmReset ? 'toy-btn-primary' : 'toy-btn-soft'}`}
-            style={{ width: '100%', padding: '11px 16px', fontSize: '0.92rem' }}
+            style={{ width: '100%', padding: '11px 16px', fontSize: '0.9rem' }}
             onClick={() => {
               if (!confirmReset) {
                 setConfirmReset(true);
@@ -130,7 +167,7 @@ export function SettingsModal({
               setConfirmReset(false);
             }}
           >
-            {confirmReset ? 'Tap again to erase all stars, coins & unlocks' : 'Reset saved progress'}
+            {confirmReset ? t.resetConfirm : t.resetProgress}
           </button>
 
           <button
@@ -139,7 +176,7 @@ export function SettingsModal({
             style={{ width: '100%', marginTop: 10 }}
             onClick={onClose}
           >
-            Done
+            {t.done}
           </button>
         </div>
       </div>

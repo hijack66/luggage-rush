@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BriefingModal } from './components/BriefingModal';
 import { GameplayHUD } from './components/GameplayHUD';
 import { GlobeScreen } from './components/GlobeScreen';
@@ -13,6 +13,7 @@ import { TrolleyTransition } from './components/TrolleyTransition';
 import { AIRPORTS } from './game/airports';
 import { audio } from './game/audio';
 import { GameScene } from './game/GameScene';
+import { getLanguageMeta, getTranslations, type LanguageCode } from './game/i18n';
 import { getSkinById } from './game/skins';
 import { createInitialSave, loadSave, persistSave, recordStageResult } from './game/storage';
 import type {
@@ -46,6 +47,16 @@ const EMPTY_HUD: HudSnapshot = {
   beltCount: 2,
 };
 
+function requestAutoFullscreen(): void {
+  try {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  } catch {
+    /* iOS Safari standalone manages fullscreen automatically */
+  }
+}
+
 export function App() {
   const [screen, setScreen] = useState<GameScreen>('intro');
   const [phase, setPhase] = useState<GameplayPhase>('briefing');
@@ -59,7 +70,6 @@ export function App() {
   const [shopOpen, setShopOpen] = useState(false);
   const [transitionActive, setTransitionActive] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState<string>('');
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const gameSceneRef = useRef<GameScene | null>(null);
@@ -69,26 +79,18 @@ export function App() {
   saveRef.current = save;
 
   const airport = AIRPORTS[Math.max(0, selectedStage - 1)];
+  const t = useMemo(() => getTranslations(save.language), [save.language]);
+  const langMeta = useMemo(() => getLanguageMeta(save.language), [save.language]);
+  const isRtl = langMeta.dir === 'rtl';
 
   useEffect(() => {
     audio.configure(save.settings.sfxEnabled, save.settings.musicEnabled);
   }, [save.settings.sfxEnabled, save.settings.musicEnabled]);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    audio.unlock();
-    audio.playClick();
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  }, []);
+    audio.setLanguage(save.language);
+    document.documentElement.lang = save.language;
+  }, [save.language]);
 
   const runWithCascade = useCallback((label: string, fn: () => void, chime = false) => {
     audio.unlock();
@@ -121,7 +123,7 @@ export function App() {
         const fullResult: StageResult = { ...res, newUnlock: unlockedNow, newRecord: isRecord };
 
         if (!res.won) {
-          // Strict sequence: (1) Personalized boarding pass rips in half FIRST,
+          // Strict order: (1) Personalized boarding pass rips along perforation with delayed PA,
           // THEN (2) falling-luggage cascade piles up, THEN (3) ResultModal options!
           setPendingLoseResult(fullResult);
           setTearingGameOver(true);
@@ -144,7 +146,8 @@ export function App() {
   const handleTearComplete = useCallback(() => {
     setTearingGameOver(false);
     const res = pendingLoseResult;
-    runWithCascade('Flight missed!', () => {
+    const curLang = saveRef.current.language;
+    runWithCascade(getTranslations(curLang).flightMissed, () => {
       if (res) setResult(res);
       setPendingLoseResult(null);
       setPhase('lost');
@@ -177,8 +180,19 @@ export function App() {
     });
   }, []);
 
+  const handleChangeLanguage = useCallback((lang: LanguageCode) => {
+    audio.unlock();
+    audio.playClick();
+    setSave((prev) => {
+      const next = { ...prev, language: lang };
+      persistSave(next);
+      return next;
+    });
+  }, []);
+
   const enterAirport = useCallback(
     (stageNum: number) => {
+      requestAutoFullscreen();
       const clamped = Math.max(1, Math.min(AIRPORTS.length, stageNum));
       const ap = AIRPORTS[clamped - 1];
       setSelectedStage(clamped);
@@ -188,7 +202,7 @@ export function App() {
       setTearingGameOver(false);
       setPhase('briefing');
       audio.setBeltRunning(false);
-      runWithCascade(`Boarding ${ap.city}...`, () => {
+      runWithCascade(`${getTranslations(saveRef.current.language).preparingTerminal} · ${ap.city}`, () => {
         setScreen('playing');
         gameSceneRef.current?.configureStage(ap, 'gameplay');
       });
@@ -200,7 +214,7 @@ export function App() {
     audio.setBeltRunning(false);
     setTearingGameOver(false);
     setPendingLoseResult(null);
-    runWithCascade('Returning to airport map...', () => {
+    runWithCascade(getTranslations(saveRef.current.language).returningMap, () => {
       setScreen('globe');
       setPhase('briefing');
       setResult(null);
@@ -210,6 +224,7 @@ export function App() {
 
   const handleStartBelt = () => {
     audio.unlock();
+    requestAutoFullscreen();
     audio.playClick();
     setPhase('active');
     gameSceneRef.current?.startStage();
@@ -229,6 +244,7 @@ export function App() {
 
   const handleRestart = () => {
     audio.unlock();
+    requestAutoFullscreen();
     audio.playClick();
     setTearingGameOver(false);
     setPendingLoseResult(null);
@@ -275,6 +291,7 @@ export function App() {
     const fresh = createInitialSave();
     fresh.settings = { ...save.settings };
     fresh.playerName = save.playerName;
+    fresh.language = save.language;
     persistSave(fresh);
     setSave(fresh);
     setSelectedStage(1);
@@ -287,17 +304,18 @@ export function App() {
       {screen === 'start' && (
         <StartScreen
           playerName={save.playerName}
-          isFullscreen={isFullscreen}
+          t={t}
+          isRtl={isRtl}
           onSaveName={handleSavePlayerName}
-          onToggleFullscreen={toggleFullscreen}
           onOpenSettings={() => {
             audio.unlock();
             audio.playClick();
             setSettingsOpen(true);
           }}
           onStart={() => {
+            requestAutoFullscreen();
             runWithCascade(
-              'Let the rush begin!',
+              t.openingMap,
               () => {
                 setScreen('globe');
                 audio.setMusicMode('ambient');
@@ -315,10 +333,10 @@ export function App() {
           coins={save.coins}
           equippedSkin={save.equippedSkin}
           stageRecords={save.stages}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={toggleFullscreen}
+          t={t}
+          isRtl={isRtl}
           onSelectStage={setSelectedStage}
-          onFly={enterAirport}
+          onOpenAirport={enterAirport}
           onQuickStart={() => enterAirport(save.unlockedStage)}
           onOpenShop={() => {
             audio.unlock();
@@ -340,6 +358,7 @@ export function App() {
           <GameplayHUD
             hud={hud}
             airport={airport}
+            t={t}
             colorblindShapes={save.settings.colorblindShapes}
             isInteractive={phase === 'active' && !tearingGameOver}
             onPause={handlePause}
@@ -357,6 +376,8 @@ export function App() {
             <BriefingModal
               airport={airport}
               playerName={save.playerName}
+              t={t}
+              isRtl={isRtl}
               colorblindShapes={save.settings.colorblindShapes}
               onStart={handleStartBelt}
               onBack={openGlobe}
@@ -366,6 +387,8 @@ export function App() {
           {phase === 'paused' && !settingsOpen && (
             <PauseModal
               airport={airport}
+              t={t}
+              isRtl={isRtl}
               onResume={handleResume}
               onRestart={handleRestart}
               onSettings={() => {
@@ -381,6 +404,8 @@ export function App() {
             <TornPassGameOver
               airport={airport}
               playerName={save.playerName}
+              t={t}
+              isRtl={isRtl}
               onTearComplete={handleTearComplete}
             />
           )}
@@ -389,6 +414,8 @@ export function App() {
             <ResultModal
               airport={airport}
               result={result}
+              t={t}
+              isRtl={isRtl}
               onRetry={handleRestart}
               onNext={() => enterAirport(airport.stage + 1)}
               onHome={openGlobe}
@@ -415,7 +442,11 @@ export function App() {
         <SettingsModal
           settings={save.settings}
           playerName={save.playerName}
+          language={save.language}
+          t={t}
+          isRtl={isRtl}
           onChangeName={handleSavePlayerName}
+          onChangeLanguage={handleChangeLanguage}
           onChange={handleSettingsChange}
           onResetProgress={handleResetProgress}
           onClose={() => {

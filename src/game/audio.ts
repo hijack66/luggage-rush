@@ -1,6 +1,8 @@
 // Pure Web Audio API Engine: Modern Minimal Ambient Airport Music,
 // Authentic Airport PA Announcement Chimes, Conveyor Hum & Luggage Physics SFX.
 
+import { getLanguageMeta, getTranslations, type LanguageCode } from './i18n';
+
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
@@ -11,15 +13,25 @@ class AudioEngine {
   private musicEnabled = true;
   private musicPlaying = false;
   private beltRunning = false;
+  private language: LanguageCode = 'en';
   private musicMode: 'ambient' | 'gameplay' = 'ambient';
   private musicTimer: number | null = null;
   private chimeTimer: number | null = null;
+  private ambientChimeTimer: number | null = null;
   private chordIdx = 0;
   private lastBounceAt = 0;
+  private paIdx = 0;
+
+  public setLanguage(lang: LanguageCode): void {
+    this.language = lang;
+  }
 
   public configure(sfxEnabled: boolean, musicEnabled: boolean): void {
     this.sfxEnabled = sfxEnabled;
     this.musicEnabled = musicEnabled;
+    if (!sfxEnabled) {
+      this.cancelSpeech();
+    }
     if (this.sfxGain && this.ctx) {
       this.sfxGain.gain.setTargetAtTime(sfxEnabled ? 0.6 : 0, this.ctx.currentTime, 0.04);
     }
@@ -41,6 +53,32 @@ class AudioEngine {
       this.startAmbientLoop();
     } else if (!musicEnabled && this.musicPlaying) {
       this.stopAmbientLoop();
+    }
+  }
+
+  private cancelSpeech(): void {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* noop */
+    }
+  }
+
+  private speakPA(text: string, rate = 0.94, pitch = 0.96, volume = 0.7): void {
+    if (!this.sfxEnabled) return;
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const meta = getLanguageMeta(this.language);
+      utter.lang = meta.speechLocale;
+      utter.rate = rate;
+      utter.pitch = pitch;
+      utter.volume = volume;
+      synth.speak(utter);
+    } catch {
+      /* noop */
     }
   }
 
@@ -74,6 +112,14 @@ class AudioEngine {
     }
     if (this.musicEnabled && !this.musicPlaying) {
       this.startAmbientLoop();
+    }
+    if (this.ambientChimeTimer === null) {
+      // Occasional soft ambient airport announcement chimes on Main Menu & Airport Map
+      this.ambientChimeTimer = window.setInterval(() => {
+        if (!this.beltRunning && this.sfxEnabled && this.ctx?.state === 'running') {
+          this.playAirportChime(Math.random() > 0.5 ? 0 : 1, 0.16);
+        }
+      }, 24000);
     }
   }
 
@@ -113,13 +159,23 @@ class AudioEngine {
         0.22,
       );
     }
-    // Schedule subtle periodic airport PA announcement chimes during gameplay
+    // Schedule tasteful periodic airport PA chimes + voice announcements during active gameplay
     if (running && this.chimeTimer === null) {
       this.chimeTimer = window.setInterval(() => {
         if (this.beltRunning && this.sfxEnabled && this.ctx?.state === 'running') {
-          this.playAirportChime(Math.random() > 0.5 ? 0 : 1, 0.22);
+          this.playAirportChime(0, 0.22);
+          const lines = getTranslations(this.language).paGameplay;
+          if (lines.length > 0) {
+            const line = lines[this.paIdx % lines.length];
+            this.paIdx++;
+            window.setTimeout(() => {
+              if (this.beltRunning && this.sfxEnabled) {
+                this.speakPA(line, 0.94, 0.98, 0.42);
+              }
+            }, 950);
+          }
         }
-      }, 22000);
+      }, 30000);
     } else if (!running && this.chimeTimer !== null) {
       window.clearInterval(this.chimeTimer);
       this.chimeTimer = null;
@@ -568,9 +624,83 @@ class AudioEngine {
     snapOsc.stop(t + dur + 0.02);
   }
 
+  // Realistic synthesized airplane turbine spool-up, runway roar, and departure fade (~3.2s)
+  public playTakeoff(): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    const dur = 3.2;
+
+    // Jet fan whine / turbine spool-up
+    const turbine = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    turbine.type = 'sawtooth';
+    turbine.frequency.setValueAtTime(110, t);
+    turbine.frequency.exponentialRampToValueAtTime(520, t + 1.9);
+    turbine.frequency.exponentialRampToValueAtTime(310, t + dur);
+
+    const tFilter = this.ctx.createBiquadFilter();
+    tFilter.type = 'lowpass';
+    tFilter.frequency.setValueAtTime(380, t);
+    tFilter.frequency.exponentialRampToValueAtTime(1600, t + 1.7);
+    tFilter.frequency.exponentialRampToValueAtTime(420, t + dur);
+
+    tGain.gain.setValueAtTime(0.001, t);
+    tGain.gain.linearRampToValueAtTime(0.11, t + 1.2);
+    tGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    turbine.connect(tFilter);
+    tFilter.connect(tGain);
+    tGain.connect(this.sfxGain);
+    turbine.start(t);
+    turbine.stop(t + dur + 0.05);
+
+    // Exhaust roar (filtered noise sweeping up & fading into the sky)
+    const bufSize = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufSize; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.08 * w) / 1.08;
+      data[i] = last * 3.0;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(180, t);
+    bp.frequency.exponentialRampToValueAtTime(920, t + 1.6);
+    bp.frequency.exponentialRampToValueAtTime(240, t + dur);
+    bp.Q.value = 0.7;
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, t);
+    nGain.gain.linearRampToValueAtTime(0.36, t + 1.35);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(t);
+  }
+
+  public playFlightDelayedAnnouncement(flightCode: string): void {
+    if (!this.sfxEnabled) return;
+    this.playAirportChime(1, 0.3);
+    const template = getTranslations(this.language).paDelayed;
+    const msg = template.replace('{flight}', flightCode);
+    window.setTimeout(() => {
+      if (this.sfxEnabled) {
+        this.speakPA(msg, 0.92, 0.95, 0.75);
+      }
+    }, 950);
+  }
+
   public playWin(): void {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
-    this.playAirportChime(0, 0.38);
+    this.playAirportChime(0, 0.36);
+    window.setTimeout(() => this.playTakeoff(), 450);
   }
 
   public playLose(): void {
@@ -584,7 +714,7 @@ class AudioEngine {
       const st = t + idx * 0.14;
       osc.frequency.setValueAtTime(f, st);
       g.gain.setValueAtTime(0.001, st);
-      g.gain.linearRampToValueAtTime(0.22, st + 0.02);
+      g.gain.linearRampToValueAtTime(0.2, st + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, st + 0.34);
       osc.connect(g);
       g.connect(this.sfxGain!);

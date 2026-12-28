@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Check, Maximize2, Minimize2, Pencil, Play, SlidersHorizontal, User } from 'lucide-react';
+import { Check, Pencil, Play, SlidersHorizontal, User } from 'lucide-react';
+import type { TranslationPack } from '../game/i18n';
 
 interface StartScreenProps {
   playerName: string;
-  isFullscreen: boolean;
+  t: TranslationPack;
+  isRtl: boolean;
   onSaveName: (name: string) => void;
-  onToggleFullscreen: () => void;
   onOpenSettings: () => void;
   onStart: () => void;
 }
 
 export function StartScreen({
   playerName,
-  isFullscreen,
+  t,
+  isRtl,
   onSaveName,
-  onToggleFullscreen,
   onOpenSettings,
   onStart,
 }: StartScreenProps) {
@@ -50,27 +51,19 @@ export function StartScreen({
       <div className="start-cloud c2" aria-hidden="true" />
       <div className="start-cloud c3" aria-hidden="true" />
 
-      {/* Minimal top-right controls */}
+      {/* Minimal top-right Settings button (fullscreen always on, no toggle) */}
       <div className="start-topbar">
-        <button
-          id="btn-start-fullscreen"
-          className="icon-fab sm"
-          onClick={onToggleFullscreen}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-        >
-          {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-        </button>
         <button
           id="btn-start-settings"
           className="icon-fab sm"
           onClick={onOpenSettings}
-          aria-label="Open settings"
+          aria-label={t.settings}
         >
           <SlidersHorizontal size={19} />
         </button>
       </div>
 
-      {/* Center STATIC hero logo + Passenger Name + Let the rush begin CTA */}
+      {/* Center STATIC hero logo + Passenger Name + Start CTA */}
       <div className="start-center">
         <img
           src="./logo.png"
@@ -79,14 +72,16 @@ export function StartScreen({
           draggable={false}
         />
 
-        <p className="start-tagline">30 iconic airports · Tap, sort &amp; fly!</p>
+        <p className="start-tagline" dir={isRtl ? 'rtl' : 'ltr'}>
+          {t.tagline}
+        </p>
 
         {/* Initial setup player name section — remembered automatically, editable anytime */}
         {editing ? (
-          <div className="start-name-card">
+          <div className="start-name-card" dir={isRtl ? 'rtl' : 'ltr'}>
             <label htmlFor="player-name-input" className="start-name-label">
               <User size={13} />
-              <span>Your name for your boarding pass</span>
+              <span>{t.enterNameLabel}</span>
             </label>
             <div className="start-name-row">
               <input
@@ -101,7 +96,7 @@ export function StartScreen({
                     commitName();
                   }
                 }}
-                placeholder="Enter your name"
+                placeholder={t.enterNamePlaceholder}
                 className="start-name-input"
                 autoComplete="given-name"
               />
@@ -110,7 +105,7 @@ export function StartScreen({
                 type="button"
                 className="start-name-save"
                 onClick={commitName}
-                aria-label="Save name"
+                aria-label={t.done}
               >
                 <Check size={17} strokeWidth={2.8} />
               </button>
@@ -125,11 +120,12 @@ export function StartScreen({
               setDraft(playerName);
               setEditing(true);
             }}
-            aria-label="Edit passenger name"
+            aria-label={t.passengerName}
+            dir={isRtl ? 'rtl' : 'ltr'}
           >
             <User size={14} />
             <span>
-              Passenger: <strong>{playerName.toUpperCase()}</strong>
+              {t.passengerLabel}: <strong>{playerName.toUpperCase()}</strong>
             </span>
             <Pencil size={13} className="edit-icon" />
           </button>
@@ -139,9 +135,10 @@ export function StartScreen({
           id="btn-start-rush"
           className="toy-btn toy-btn-primary start-cta"
           onClick={handleStartClick}
+          dir={isRtl ? 'rtl' : 'ltr'}
         >
           <Play size={22} fill="currentColor" strokeWidth={2} />
-          <span>Let the rush begin!</span>
+          <span>{t.startBtn}</span>
         </button>
       </div>
 

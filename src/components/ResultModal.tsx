@@ -1,5 +1,6 @@
 import { Check, Coins, Plane, Star, Trophy } from 'lucide-react';
 import { AIRPORTS } from '../game/airports';
+import type { TranslationPack } from '../game/i18n';
 import type { AirportStage, StageResult } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
 import { ConfettiCanvas } from './ConfettiCanvas';
@@ -8,6 +9,8 @@ import { CountryFlag } from './CountryFlag';
 interface ResultModalProps {
   airport: AirportStage;
   result: StageResult;
+  t: TranslationPack;
+  isRtl: boolean;
   onRetry: () => void;
   onNext: () => void;
   onHome: () => void;
@@ -17,6 +20,8 @@ interface ResultModalProps {
 export function ResultModal({
   airport,
   result,
+  t,
+  isRtl,
   onRetry,
   onNext,
   onHome,
@@ -29,7 +34,7 @@ export function ResultModal({
     <>
       <ConfettiCanvas active={result.won} />
       <div className="modal-backdrop">
-        <div className="ticket-card">
+        <div className="ticket-card" dir={isRtl ? 'rtl' : 'ltr'}>
           <div
             className="ticket-header"
             style={{
@@ -39,7 +44,7 @@ export function ResultModal({
             }}
           >
             <span className="ticket-header-left">
-              Stage {airport.stage} of {AIRPORTS.length}
+              {t.stageOf} {airport.stage} / {AIRPORTS.length}
             </span>
             <span className="ticket-header-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <CountryFlag flag={airport.flag} size={16} title={airport.country} /> {airport.city}
@@ -68,28 +73,28 @@ export function ResultModal({
             <h2 className="ticket-title">
               {result.won
                 ? result.stars === 5
-                  ? 'Masterful Luggage Rush management!'
+                  ? t.win5
                   : result.stars >= 4
-                    ? 'Great Luggage Rush management!'
-                    : 'You managed the luggages!'
-                : 'All 3 boarding passes shredded!'}
+                    ? t.win4
+                    : t.win3
+                : t.loseTitle}
             </h2>
             <p className="ticket-subtitle" style={{ marginBottom: 8 }}>
               {result.won
                 ? result.newUnlock && nextAirport
-                  ? `Unlocked ${nextAirport.city}! Every bag reached the right belt.`
-                  : 'Every bag reached the right belt!'
-                : 'Wrong bags hit the wrong belts. Ready to manage the next rush?'}
+                  ? `${t.unlockedCity} ${nextAirport.city}! ${t.everyBagRight}`
+                  : t.everyBagRight
+                : t.loseCopy}
             </p>
 
             {/* Rewards chips */}
             <div className="reward-chip-row">
               <span className="reward-chip coins">
-                <Coins size={14} /> +{result.coinsEarned} coins
+                <Coins size={14} /> +{result.coinsEarned} {t.coins}
               </span>
               {result.newRecord && (
                 <span className="reward-chip record">
-                  <Trophy size={13} /> New Record!
+                  <Trophy size={13} /> {t.newRecord}
                 </span>
               )}
             </div>
@@ -97,30 +102,30 @@ export function ResultModal({
             <div className="stats-grid">
               <div className="stat-tile">
                 <span className="stat-value">{result.score}</span>
-                <span className="stat-label">Score</span>
+                <span className="stat-label">{t.score}</span>
               </div>
               <div className="stat-tile">
                 <span className="stat-value">
                   {result.correct}/{result.total}
                 </span>
-                <span className="stat-label">Correct</span>
+                <span className="stat-label">{t.correct}</span>
               </div>
               <div className="stat-tile">
                 <span className="stat-value">×{result.bestChain}</span>
-                <span className="stat-label">Best chain</span>
+                <span className="stat-label">{t.bestChain}</span>
               </div>
             </div>
 
             {result.won && (
               <div className="star-checklist">
                 <span className={result.breakdown.passesStars === 3 ? 'met' : ''}>
-                  {result.breakdown.passesStars === 3 && <Check size={12} />} {result.breakdown.passesStars}/3 Passes
+                  {result.breakdown.passesStars === 3 && <Check size={12} />} {result.breakdown.passesStars}/3
                 </span>
                 <span className={result.breakdown.scoreStar ? 'met' : ''}>
-                  {result.breakdown.scoreStar && <Check size={12} />} {result.targetScore} pts
+                  {result.breakdown.scoreStar && <Check size={12} />} {result.targetScore}
                 </span>
                 <span className={result.breakdown.chainStar ? 'met' : ''}>
-                  {result.breakdown.chainStar && <Check size={12} />} ×{result.targetChain} chain
+                  {result.breakdown.chainStar && <Check size={12} />} ×{result.targetChain}
                 </span>
               </div>
             )}
@@ -136,7 +141,7 @@ export function ResultModal({
               >
                 <Plane size={19} />
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  Fly to <CountryFlag flag={nextAirport.flag} size={17} title={nextAirport.country} /> {nextAirport.city}
+                  {t.nextAirport} <CountryFlag flag={nextAirport.flag} size={17} title={nextAirport.country} /> {nextAirport.city}
                 </span>
               </button>
             ) : (
@@ -146,17 +151,17 @@ export function ResultModal({
                 style={{ width: '100%' }}
                 onClick={onRetry}
               >
-                {result.won ? 'Play again' : 'Try again'}
+                {result.won ? t.playAgain : t.tryAgain}
               </button>
             )}
 
             {result.won ? (
               <div className="modal-btn-row">
                 <button className="toy-btn toy-btn-soft" onClick={onRetry}>
-                  Replay
+                  {t.replay}
                 </button>
                 <button className="toy-btn toy-btn-soft" onClick={onMap}>
-                  Airport map
+                  {t.airportMap}
                 </button>
               </div>
             ) : (
@@ -166,7 +171,7 @@ export function ResultModal({
                 style={{ width: '100%', marginTop: 10 }}
                 onClick={onHome}
               >
-                Return to Airport Map
+                {t.returnToMap}
               </button>
             )}
           </div>

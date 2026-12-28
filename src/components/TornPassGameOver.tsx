@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plane } from 'lucide-react';
 import { AIRPORTS } from '../game/airports';
 import { audio } from '../game/audio';
+import type { TranslationPack } from '../game/i18n';
 import type { AirportStage } from '../game/types';
 import { BarcodeSVG, formatPassengerName, getBoardingMeta, MiniQRSVG } from './BriefingModal';
 import { CountryFlag } from './CountryFlag';
@@ -9,6 +10,8 @@ import { CountryFlag } from './CountryFlag';
 interface TornPassGameOverProps {
   airport: AirportStage;
   playerName: string;
+  t: TranslationPack;
+  isRtl: boolean;
   onTearComplete: () => void;
 }
 
@@ -48,11 +51,14 @@ function TornPaperEdge({ flip = false }: { flip?: boolean }) {
 }
 
 // Dedicated Game Over animation: shows player's personalized boarding pass intact,
-// then rips it in half EXACTLY along its perforated tear line with synchronized
-// paper-ripping SFX before handing off to the falling-luggage cascade transition!
+// plays authentic airport delayed-flight PA chime + announcement, rips the pass
+// in half EXACTLY along its perforated tear line with synchronized paper-ripping
+// SFX, then hands off to the falling-luggage cascade transition!
 export function TornPassGameOver({
   airport,
   playerName,
+  t,
+  isRtl,
   onTearComplete,
 }: TornPassGameOverProps) {
   const [stage, setStage] = useState<'show' | 'tearing' | 'split'>('show');
@@ -64,6 +70,9 @@ export function TornPassGameOver({
   const displayName = formatPassengerName(playerName);
 
   useEffect(() => {
+    // Play authentic delayed-flight PA chime & spoken announcement right on game over
+    audio.playFlightDelayedAnnouncement(meta.flight);
+
     // 1. Brief clear view of personalized pass (380ms) -> start ripping along perforation!
     const t1 = window.setTimeout(() => {
       setStage('tearing');
@@ -86,11 +95,11 @@ export function TornPassGameOver({
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, []);
+  }, [meta.flight]);
 
   return (
-    <div className="torn-pass-backdrop" role="status" aria-live="polite" aria-label="Boarding pass torn">
-      <div className={`torn-pass-stage phase-${stage}`}>
+    <div className="torn-pass-backdrop" role="status" aria-live="polite" aria-label={t.boardingPassTorn}>
+      <div className={`torn-pass-stage phase-${stage}`} dir={isRtl ? 'rtl' : 'ltr'}>
         {/* TOP HALF — tears upward-left with paper curl & jagged bottom edge */}
         <div className="torn-half torn-top">
           <div className="torn-half-surface">
@@ -106,13 +115,13 @@ export function TornPassGameOver({
                 <span className="bp-badge-class">EXPRESS</span>
               </div>
               <span className="bp-stage-pill">
-                STAGE {airport.stage}/{AIRPORTS.length}
+                {t.stageOf.toUpperCase()} {airport.stage}/{AIRPORTS.length}
               </span>
             </div>
 
-            <div className="bp-route-row">
+            <div className="bp-route-row" dir="ltr">
               <div className="bp-airport-col">
-                <span className="bp-field-label">DEPARTURE</span>
+                <span className="bp-field-label">{t.departure}</span>
                 <div className="bp-city-line">
                   <CountryFlag flag={airport.flag} size={20} title={airport.country} />
                   <strong>{airport.city}</strong>
@@ -123,7 +132,7 @@ export function TornPassGameOver({
                 <Plane size={18} />
               </div>
               <div className="bp-airport-col right">
-                <span className="bp-field-label">DESTINATION</span>
+                <span className="bp-field-label">{t.destination}</span>
                 <div className="bp-city-line right">
                   <CountryFlag flag={primaryDest.flag} size={20} title={primaryDest.city} />
                   <strong>{primaryDest.city}</strong>
@@ -134,25 +143,25 @@ export function TornPassGameOver({
 
             <div className="bp-meta-grid">
               <div className="bp-meta-cell wide">
-                <span className="bp-field-label">PASSENGER</span>
+                <span className="bp-field-label">{t.passenger}</span>
                 <span className="bp-field-val" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {displayName}
                 </span>
               </div>
               <div className="bp-meta-cell">
-                <span className="bp-field-label">FLIGHT</span>
+                <span className="bp-field-label">{t.flight}</span>
                 <span className="bp-field-val">{meta.flight}</span>
               </div>
               <div className="bp-meta-cell">
-                <span className="bp-field-label">GATE</span>
+                <span className="bp-field-label">{t.gate}</span>
                 <span className="bp-field-val">{meta.gate}</span>
               </div>
               <div className="bp-meta-cell">
-                <span className="bp-field-label">BOARDING</span>
+                <span className="bp-field-label">{t.boarding}</span>
                 <span className="bp-field-val">{meta.boarding}</span>
               </div>
               <div className="bp-meta-cell">
-                <span className="bp-field-label">SEAT</span>
+                <span className="bp-field-label">{t.seat}</span>
                 <span className="bp-field-val">{meta.seat}</span>
               </div>
             </div>
@@ -172,8 +181,8 @@ export function TornPassGameOver({
         <div className="torn-half torn-bottom">
           <TornPaperEdge flip />
           <div className="torn-half-surface bottom">
-            <div className="torn-cancelled-stamp">CANCELLED</div>
-            <div className="bp-code-strip" style={{ marginTop: 6, marginBottom: 4 }}>
+            <div className="torn-cancelled-stamp">{t.cancelled}</div>
+            <div className="bp-code-strip" dir="ltr" style={{ marginTop: 6, marginBottom: 4 }}>
               <div className="bp-barcode-wrap">
                 <BarcodeSVG seed={airport.stage} />
                 <span className="bp-code-caption">
@@ -184,14 +193,14 @@ export function TornPassGameOver({
             </div>
             <div className="torn-stub-meta">
               <span>{meta.group}</span>
-              <span>NO MORE PASSES</span>
+              <span>{t.noMorePasses}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <p className="torn-status-caption">
-        {stage === 'show' ? 'Flight missed!' : 'Boarding pass torn!'}
+      <p className="torn-status-caption" dir={isRtl ? 'rtl' : 'ltr'}>
+        {stage === 'show' ? t.flightMissed : t.boardingPassTorn}
       </p>
     </div>
   );

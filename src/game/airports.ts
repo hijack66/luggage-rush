@@ -920,7 +920,7 @@ export const AIRPORTS: AirportStage[] = SEEDS.map((s, idx) => {
   const beltSpeed = Number((1.95 + t * 1.45).toFixed(2)); // 1.95 → 3.40
   const spawnInterval = Number((2.35 - t * 1.08).toFixed(2)); // 2.35s → 1.27s
 
-  const specialPool: SpecialKind[] = ['normal'];
+  const specialPool: SpecialKind[] = ['normal', 'airport_item'];
   if (stage >= 2) specialPool.push('vip');
   if (stage >= 3) specialPool.push('mystery');
   if (stage >= 5) specialPool.push('fragile');
@@ -948,14 +948,20 @@ export const AIRPORTS: AirportStage[] = SEEDS.map((s, idx) => {
     theme: s.theme,
     belts: makeBelts(s.dests),
     specialPool,
-    introduces: s.introduces,
+    introduces: s.introduces ?? (stage === 1 ? 'airport_item' : undefined),
   };
 });
 
 export const SPECIAL_DESCRIPTIONS: Record<
-  'vip' | 'mystery' | 'fragile' | 'contraband',
+  'vip' | 'mystery' | 'fragile' | 'contraband' | 'airport_item',
   { title: string; badge: string; text: string; color: string }
 > = {
+  airport_item: {
+    title: 'Airport Item',
+    badge: 'PASS',
+    text: 'Airport-owned equipment with no destination — let it pass untouched!',
+    color: '#475569',
+  },
   vip: {
     title: 'VIP Rush',
     badge: '★ VIP',

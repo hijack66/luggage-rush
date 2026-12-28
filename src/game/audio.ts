@@ -506,6 +506,68 @@ class AudioEngine {
     osc.stop(t + 0.29);
   }
 
+  // Realistic progressive tearing sound synchronized with the perforated boarding pass split (~0.88s)
+  public playPaperRipLong(): void {
+    if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    const dur = 0.88;
+    const bufSize = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+
+    for (let i = 0; i < bufSize; i++) {
+      const u = i / bufSize;
+      // Progressive envelope: quick grab -> sustained ripping along perforation -> crisp final snap
+      const env =
+        u < 0.06
+          ? u / 0.06
+          : u < 0.86
+            ? 0.72 + Math.sin(u * 48) * 0.22 + (Math.random() > 0.94 ? 0.35 : 0)
+            : Math.max(0, (1 - u) / 0.14) * 1.15;
+      // Paper fiber crackle modulation simulating perforated teeth popping one by one
+      const tooth = (i % 640 < 170) ? 1.0 : 0.42;
+      data[i] = (Math.random() * 2 - 1) * env * tooth;
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(950, t);
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2200, t);
+    bp.frequency.linearRampToValueAtTime(3400, t + dur * 0.55);
+    bp.frequency.exponentialRampToValueAtTime(1400, t + dur);
+    bp.Q.value = 1.15;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.62, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.02);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(t);
+
+    // Subtle crisp final snap pop when the last paper edge parts
+    const snapOsc = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    snapOsc.type = 'triangle';
+    snapOsc.frequency.setValueAtTime(190, t + dur * 0.82);
+    snapOsc.frequency.exponentialRampToValueAtTime(70, t + dur * 0.98);
+    sg.gain.setValueAtTime(0.001, t + dur * 0.82);
+    sg.gain.linearRampToValueAtTime(0.28, t + dur * 0.84);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    snapOsc.connect(sg);
+    sg.connect(this.sfxGain);
+    snapOsc.start(t + dur * 0.82);
+    snapOsc.stop(t + dur + 0.02);
+  }
+
   public playWin(): void {
     if (!this.sfxEnabled || !this.ctx || !this.sfxGain) return;
     this.playAirportChime(0, 0.38);

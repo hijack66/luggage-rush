@@ -126,6 +126,7 @@ export interface StageRecord {
 }
 
 export interface SaveData {
+  playerName: string;
   unlockedStage: number; // 1..30
   coins: number;
   unlockedSkins: string[];

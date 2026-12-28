@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function createInitialSave(): SaveData {
   return {
+    playerName: '',
     unlockedStage: 1,
     coins: 0,
     unlockedSkins: ['classic'],
@@ -33,6 +34,7 @@ export function loadSave(): SaveData {
         ? Array.from(new Set(['classic', ...parsed.unlockedSkins]))
         : ['classic'];
     return {
+      playerName: typeof parsed.playerName === 'string' ? parsed.playerName.trim().slice(0, 22) : '',
       unlockedStage: Math.max(
         1,
         Math.min(AIRPORTS.length, Number(parsed.unlockedStage) || 1),

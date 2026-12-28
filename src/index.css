@@ -400,23 +400,14 @@ button:disabled {
 }
 
 .start-logo {
-  width: min(88vw, 370px);
+  width: min(70vw, 260px);
   height: auto;
   display: block;
-  filter: drop-shadow(0 18px 26px rgba(15, 42, 72, 0.24));
-  animation: startLogoFloat 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 16px 24px rgba(15, 42, 72, 0.22));
   user-select: none;
   -webkit-user-drag: none;
-}
-
-@keyframes startLogoFloat {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-7px) scale(1.015);
-  }
+  transform: none;
+  animation: none;
 }
 
 .start-tagline {
@@ -2370,4 +2361,266 @@ button:disabled {
 .belt-hotkey,
 .globe-progress-pill {
   font-variant-numeric: tabular-nums;
+}
+
+/* ==================== v8: PLAYER NAME SETUP & SETTINGS ==================== */
+.start-name-card {
+  width: min(86vw, 310px);
+  background: rgba(255, 253, 249, 0.94);
+  border-radius: 20px;
+  padding: 10px 12px 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 24px rgba(15, 42, 72, 0.16);
+}
+
+.start-name-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.start-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.start-name-input {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid #cbd5e1;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font-family: var(--font-ui);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.start-name-input:focus {
+  border-color: #2b82f6;
+}
+
+.start-name-save {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #10b981;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 #047857;
+}
+
+.start-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.92);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: 0 6px 16px rgba(15, 42, 72, 0.14);
+}
+
+.start-name-chip .edit-icon {
+  color: #64748b;
+  margin-left: 2px;
+}
+
+.settings-name-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.settings-name-input {
+  width: 100%;
+  border: 2px solid #cbd5e1;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffffff;
+  outline: none;
+}
+
+.settings-name-input:focus {
+  border-color: #2b82f6;
+}
+
+/* ==================== v8: TORN BOARDING PASS GAME OVER ==================== */
+.torn-pass-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  perspective: 900px;
+}
+
+.torn-pass-stage {
+  position: relative;
+  width: min(calc(100vw - 32px), 372px);
+  display: flex;
+  flex-direction: column;
+  transform-style: preserve-3d;
+}
+
+.torn-half {
+  position: relative;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.36));
+  transition: transform 0.78s cubic-bezier(0.22, 0.85, 0.32, 1), opacity 0.45s ease;
+}
+
+.torn-half-surface {
+  background: #fffdf9;
+  overflow: hidden;
+}
+
+.torn-top .torn-half-surface {
+  border-radius: 24px 24px 0 0;
+}
+
+.torn-bottom .torn-half-surface.bottom {
+  border-radius: 0 0 24px 24px;
+  padding: 8px 18px 14px;
+  position: relative;
+}
+
+.torn-edge-svg {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-top: -1px;
+  margin-bottom: -1px;
+}
+
+.torn-perf-preview {
+  position: relative;
+  height: 0;
+  display: flex;
+  align-items: center;
+  z-index: 4;
+}
+
+.torn-perf-preview .bp-dash {
+  margin: 0 12px;
+  border-top: 2px dashed #94a3b8;
+}
+
+/* Crisp rip flash sweeping left -> right right along the perforation line */
+.torn-seam-spark {
+  position: relative;
+  height: 3px;
+  z-index: 6;
+  margin: -1.5px 0;
+  background: linear-gradient(90deg, transparent, #ffffff, #ffcf2e, #ef2c56, transparent);
+  background-size: 200% 100%;
+  animation: ripFlashSweep 0.86s linear forwards;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.9);
+}
+
+@keyframes ripFlashSweep {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 1;
+  }
+  85% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 0;
+  }
+}
+
+/* Realistic tearing, bending, curling & separation into two distinct pieces */
+.torn-pass-stage.phase-show .torn-top,
+.torn-pass-stage.phase-show .torn-bottom {
+  transform: translate3d(0, 0, 0) rotateZ(0deg) rotateX(0deg);
+}
+
+.torn-pass-stage.phase-tearing .torn-top {
+  transform: translate3d(-14px, -22px, 16px) rotateZ(-7deg) rotateX(14deg);
+  transition-duration: 0.88s;
+}
+
+.torn-pass-stage.phase-tearing .torn-bottom {
+  transform: translate3d(18px, 34px, -10px) rotateZ(10deg) rotateX(-16deg);
+  transition-duration: 0.88s;
+}
+
+.torn-pass-stage.phase-split .torn-top {
+  transform: translate3d(-28px, -46px, 24px) rotateZ(-12deg) rotateX(20deg);
+  opacity: 0.96;
+  transition-duration: 0.48s;
+}
+
+.torn-pass-stage.phase-split .torn-bottom {
+  transform: translate3d(34px, 76px, -20px) rotateZ(17deg) rotateX(-24deg);
+  opacity: 0.9;
+  transition-duration: 0.48s;
+}
+
+.torn-cancelled-stamp {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 9px;
+  border: 2px solid #ef2c56;
+  border-radius: 6px;
+  color: #ef2c56;
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  transform: rotate(-4deg);
+}
+
+.torn-stub-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #64748b;
+}
+
+.torn-status-caption {
+  margin: 26px 0 0;
+  font-family: var(--font-brand);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.02em;
 }

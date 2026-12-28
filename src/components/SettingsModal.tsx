@@ -3,6 +3,8 @@ import type { Settings } from '../game/types';
 
 interface SettingsModalProps {
   settings: Settings;
+  playerName: string;
+  onChangeName: (name: string) => void;
   onChange: (next: Settings) => void;
   onResetProgress: () => void;
   onClose: () => void;
@@ -10,6 +12,8 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   settings,
+  playerName,
+  onChangeName,
   onChange,
   onResetProgress,
   onClose,
@@ -25,18 +29,33 @@ export function SettingsModal({
       <div className="ticket-card" onClick={(e) => e.stopPropagation()}>
         <div
           className="ticket-header"
-          style={{ background: 'linear-gradient(135deg, #221d36, #433a6b)' }}
+          style={{ background: 'linear-gradient(135deg, #1a2238, #334155)' }}
         >
           <span className="ticket-header-left">NMB Studios</span>
           <span className="ticket-header-right">Settings</span>
         </div>
 
         <div className="ticket-body">
+          <div className="settings-name-box">
+            <label htmlFor="settings-name-input" className="setting-label">
+              Passenger name
+            </label>
+            <input
+              id="settings-name-input"
+              type="text"
+              maxLength={22}
+              value={playerName}
+              onChange={(e) => onChangeName(e.target.value)}
+              placeholder="Enter your name"
+              className="settings-name-input"
+            />
+          </div>
+
           <div className="settings-list">
             <div className="setting-row">
               <div>
                 <div className="setting-label">Sound effects</div>
-                <div className="setting-desc">Chimes, belt whooshes, pass rips</div>
+                <div className="setting-desc">PA chimes, suitcase bumps, pass rips</div>
               </div>
               <button
                 id="toggle-sfx"
@@ -50,8 +69,8 @@ export function SettingsModal({
 
             <div className="setting-row">
               <div>
-                <div className="setting-label">Arcade music</div>
-                <div className="setting-desc">Upbeat procedural marimba loop</div>
+                <div className="setting-label">Ambient music</div>
+                <div className="setting-desc">Minimal calm airport atmosphere</div>
               </div>
               <button
                 id="toggle-music"

@@ -150,14 +150,25 @@ export function ResultModal({
               </button>
             )}
 
-            <div className="modal-btn-row">
-              <button className="toy-btn toy-btn-soft" onClick={result.won ? onRetry : onHome}>
-                {result.won ? 'Replay' : 'Globe'}
+            {result.won ? (
+              <div className="modal-btn-row">
+                <button className="toy-btn toy-btn-soft" onClick={onRetry}>
+                  Replay
+                </button>
+                <button className="toy-btn toy-btn-soft" onClick={onMap}>
+                  Airport map
+                </button>
+              </div>
+            ) : (
+              <button
+                id="btn-return-map"
+                className="toy-btn toy-btn-soft"
+                style={{ width: '100%', marginTop: 10 }}
+                onClick={onHome}
+              >
+                Return to Airport Map
               </button>
-              <button className="toy-btn toy-btn-soft" onClick={onMap}>
-                Airport map
-              </button>
-            </div>
+            )}
           </div>
         </div>
       </div>

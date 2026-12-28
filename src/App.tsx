@@ -8,6 +8,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShopModal } from './components/ShopModal';
 import { StartScreen } from './components/StartScreen';
 import { StudioIntro } from './components/StudioIntro';
+import { TornPassGameOver } from './components/TornPassGameOver';
 import { TrolleyTransition } from './components/TrolleyTransition';
 import { AIRPORTS } from './game/airports';
 import { audio } from './game/audio';
@@ -52,6 +53,8 @@ export function App() {
   const [selectedStage, setSelectedStage] = useState<number>(() => loadSave().unlockedStage);
   const [hud, setHud] = useState<HudSnapshot>(EMPTY_HUD);
   const [result, setResult] = useState<StageResult | null>(null);
+  const [pendingLoseResult, setPendingLoseResult] = useState<StageResult | null>(null);
+  const [tearingGameOver, setTearingGameOver] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [transitionActive, setTransitionActive] = useState(false);
@@ -87,6 +90,16 @@ export function App() {
     }
   }, []);
 
+  const runWithCascade = useCallback((label: string, fn: () => void, chime = false) => {
+    audio.unlock();
+    audio.playLuggageBounce(0.72);
+    if (chime) audio.playAirportChime(0, 0.24);
+    setTransitionLabel(label);
+    setTransitionActive(true);
+    window.setTimeout(() => fn(), 620);
+    window.setTimeout(() => setTransitionActive(false), 1320);
+  }, []);
+
   // Mount Three.js conveyor engine ONLY during gameplay
   useEffect(() => {
     if (screen !== 'playing' || !canvasMountRef.current) return;
@@ -105,14 +118,15 @@ export function App() {
           return updated.save;
         });
         audio.setBeltRunning(false);
+        const fullResult: StageResult = { ...res, newUnlock: unlockedNow, newRecord: isRecord };
+
         if (!res.won) {
-          // Display falling-luggage cascade transition on game-over!
-          runWithTrolleys('Flight missed!', () => {
-            setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
-            setPhase('lost');
-          });
+          // Strict sequence: (1) Personalized boarding pass rips in half FIRST,
+          // THEN (2) falling-luggage cascade piles up, THEN (3) ResultModal options!
+          setPendingLoseResult(fullResult);
+          setTearingGameOver(true);
         } else {
-          setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
+          setResult(fullResult);
           setPhase('won');
         }
       },
@@ -126,6 +140,16 @@ export function App() {
       gameSceneRef.current = null;
     };
   }, [screen]);
+
+  const handleTearComplete = useCallback(() => {
+    setTearingGameOver(false);
+    const res = pendingLoseResult;
+    runWithCascade('Flight missed!', () => {
+      if (res) setResult(res);
+      setPendingLoseResult(null);
+      setPhase('lost');
+    });
+  }, [pendingLoseResult, runWithCascade]);
 
   useEffect(() => {
     gameSceneRef.current?.setSettings(save.settings.reduceMotion, save.equippedSkin);
@@ -144,13 +168,13 @@ export function App() {
     setScreen('start');
   }, []);
 
-  const runWithTrolleys = useCallback((label: string, fn: () => void) => {
-    audio.unlock();
-    audio.playLuggageBounce(0.65);
-    setTransitionLabel(label);
-    setTransitionActive(true);
-    window.setTimeout(() => fn(), 560);
-    window.setTimeout(() => setTransitionActive(false), 1240);
+  const handleSavePlayerName = useCallback((name: string) => {
+    const clean = name.slice(0, 22);
+    setSave((prev) => {
+      const next = { ...prev, playerName: clean };
+      persistSave(next);
+      return next;
+    });
   }, []);
 
   const enterAirport = useCallback(
@@ -160,25 +184,29 @@ export function App() {
       setSelectedStage(clamped);
       selectedStageRef.current = clamped;
       setResult(null);
+      setPendingLoseResult(null);
+      setTearingGameOver(false);
       setPhase('briefing');
       audio.setBeltRunning(false);
-      runWithTrolleys(`Boarding ${ap.city}...`, () => {
+      runWithCascade(`Boarding ${ap.city}...`, () => {
         setScreen('playing');
         gameSceneRef.current?.configureStage(ap, 'gameplay');
       });
     },
-    [runWithTrolleys],
+    [runWithCascade],
   );
 
   const openGlobe = useCallback(() => {
     audio.setBeltRunning(false);
-    runWithTrolleys('Returning to world map...', () => {
+    setTearingGameOver(false);
+    setPendingLoseResult(null);
+    runWithCascade('Returning to airport map...', () => {
       setScreen('globe');
       setPhase('briefing');
       setResult(null);
       audio.setMusicMode('ambient');
     });
-  }, [runWithTrolleys]);
+  }, [runWithCascade]);
 
   const handleStartBelt = () => {
     audio.unlock();
@@ -202,6 +230,8 @@ export function App() {
   const handleRestart = () => {
     audio.unlock();
     audio.playClick();
+    setTearingGameOver(false);
+    setPendingLoseResult(null);
     setResult(null);
     setPhase('active');
     gameSceneRef.current?.restartStage();
@@ -244,6 +274,7 @@ export function App() {
     audio.playPaperRip();
     const fresh = createInitialSave();
     fresh.settings = { ...save.settings };
+    fresh.playerName = save.playerName;
     persistSave(fresh);
     setSave(fresh);
     setSelectedStage(1);
@@ -255,7 +286,9 @@ export function App() {
 
       {screen === 'start' && (
         <StartScreen
+          playerName={save.playerName}
           isFullscreen={isFullscreen}
+          onSaveName={handleSavePlayerName}
           onToggleFullscreen={toggleFullscreen}
           onOpenSettings={() => {
             audio.unlock();
@@ -263,10 +296,14 @@ export function App() {
             setSettingsOpen(true);
           }}
           onStart={() => {
-            runWithTrolleys('Opening world map...', () => {
-              setScreen('globe');
-              audio.setMusicMode('ambient');
-            });
+            runWithCascade(
+              'Let the rush begin!',
+              () => {
+                setScreen('globe');
+                audio.setMusicMode('ambient');
+              },
+              true,
+            );
           }}
         />
       )}
@@ -304,7 +341,7 @@ export function App() {
             hud={hud}
             airport={airport}
             colorblindShapes={save.settings.colorblindShapes}
-            isInteractive={phase === 'active'}
+            isInteractive={phase === 'active' && !tearingGameOver}
             onPause={handlePause}
             onBeltTap={(beltId) => {
               audio.unlock();
@@ -319,6 +356,7 @@ export function App() {
           {phase === 'briefing' && (
             <BriefingModal
               airport={airport}
+              playerName={save.playerName}
               colorblindShapes={save.settings.colorblindShapes}
               onStart={handleStartBelt}
               onBack={openGlobe}
@@ -339,7 +377,15 @@ export function App() {
             />
           )}
 
-          {(phase === 'won' || phase === 'lost') && result && (
+          {tearingGameOver && (
+            <TornPassGameOver
+              airport={airport}
+              playerName={save.playerName}
+              onTearComplete={handleTearComplete}
+            />
+          )}
+
+          {(phase === 'won' || phase === 'lost') && result && !tearingGameOver && (
             <ResultModal
               airport={airport}
               result={result}
@@ -368,6 +414,8 @@ export function App() {
       {settingsOpen && (
         <SettingsModal
           settings={save.settings}
+          playerName={save.playerName}
+          onChangeName={handleSavePlayerName}
           onChange={handleSettingsChange}
           onResetProgress={handleResetProgress}
           onClose={() => {

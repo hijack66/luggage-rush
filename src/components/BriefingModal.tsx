@@ -7,13 +7,19 @@ import { ShapeBadge } from './ShapeBadge';
 
 interface BriefingModalProps {
   airport: AirportStage;
+  playerName: string;
   colorblindShapes: boolean;
   onStart: () => void;
   onBack: () => void;
 }
 
+export function formatPassengerName(name: string): string {
+  const clean = name.trim();
+  return clean ? clean.toUpperCase() : 'CAPTAIN RUSH';
+}
+
 // Deterministic realistic boarding-pass fields per stage
-function getBoardingMeta(stage: number) {
+export function getBoardingMeta(stage: number) {
   const flightNum = `NMB ${100 + stage * 3}`;
   const gateLetter = ['A', 'B', 'C', 'D'][stage % 4];
   const gateNum = String(((stage * 3) % 18) + 1).padStart(2, '0');
@@ -31,7 +37,7 @@ function getBoardingMeta(stage: number) {
   };
 }
 
-function BarcodeSVG({ seed }: { seed: number }) {
+export function BarcodeSVG({ seed }: { seed: number }) {
   const bars: Array<{ x: number; w: number }> = [];
   let cx = 0;
   for (let i = 0; i < 36; i++) {
@@ -49,7 +55,7 @@ function BarcodeSVG({ seed }: { seed: number }) {
   );
 }
 
-function MiniQRSVG({ seed }: { seed: number }) {
+export function MiniQRSVG({ seed }: { seed: number }) {
   const cells: Array<{ x: number; y: number }> = [];
   for (let y = 0; y < 7; y++) {
     for (let x = 0; x < 7; x++) {
@@ -72,6 +78,7 @@ function MiniQRSVG({ seed }: { seed: number }) {
 
 export function BriefingModal({
   airport,
+  playerName,
   colorblindShapes,
   onStart,
   onBack,
@@ -80,6 +87,7 @@ export function BriefingModal({
   const tierUnlock = getTierUnlockForStage(airport.stage);
   const meta = getBoardingMeta(airport.stage);
   const primaryDest = airport.belts[0];
+  const displayName = formatPassengerName(playerName);
 
   return (
     <div className="modal-backdrop">
@@ -132,7 +140,9 @@ export function BriefingModal({
         <div className="bp-meta-grid">
           <div className="bp-meta-cell wide">
             <span className="bp-field-label">PASSENGER</span>
-            <span className="bp-field-val">CAPTAIN RUSH</span>
+            <span className="bp-field-val" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {displayName}
+            </span>
           </div>
           <div className="bp-meta-cell">
             <span className="bp-field-label">FLIGHT</span>

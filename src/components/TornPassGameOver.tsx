@@ -65,7 +65,8 @@ export function TornPassGameOver({
   const onDoneRef = useRef(onTearComplete);
   onDoneRef.current = onTearComplete;
 
-  const meta = getBoardingMeta(airport.stage);
+  const seed = airport.isEndless ? 99 : airport.stage;
+  const meta = getBoardingMeta(seed);
   const primaryDest = airport.belts[0];
   const displayName = formatPassengerName(playerName);
 
@@ -106,16 +107,22 @@ export function TornPassGameOver({
             <div
               className="bp-header"
               style={{
-                background: `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`,
+                background: airport.isBoss
+                  ? 'linear-gradient(135deg, #f59e0b, #b45309)'
+                  : `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`,
               }}
             >
               <div className="bp-brand">
                 <Plane size={17} strokeWidth={2.4} />
                 <span>NMB AIR</span>
-                <span className="bp-badge-class">EXPRESS</span>
+                <span className="bp-badge-class">
+                  {airport.isBoss ? 'BOSS' : airport.isEndless ? 'ENDLESS' : 'EXPRESS'}
+                </span>
               </div>
               <span className="bp-stage-pill">
-                {t.stageOf.toUpperCase()} {airport.stage}/{AIRPORTS.length}
+                {airport.isEndless
+                  ? t.endlessRush.toUpperCase()
+                  : `${t.stageOf.toUpperCase()} ${airport.stage}/${AIRPORTS.length}`}
               </span>
             </div>
 
@@ -184,12 +191,12 @@ export function TornPassGameOver({
             <div className="torn-cancelled-stamp">{t.cancelled}</div>
             <div className="bp-code-strip" dir="ltr" style={{ marginTop: 6, marginBottom: 4 }}>
               <div className="bp-barcode-wrap">
-                <BarcodeSVG seed={airport.stage} />
+                <BarcodeSVG seed={seed} />
                 <span className="bp-code-caption">
                   {displayName} · {meta.flight} · {meta.gate}
                 </span>
               </div>
-              <MiniQRSVG seed={airport.stage} />
+              <MiniQRSVG seed={seed} />
             </div>
             <div className="torn-stub-meta">
               <span>{meta.group}</span>

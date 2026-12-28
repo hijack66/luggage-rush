@@ -991,7 +991,8 @@ export class GameScene {
     }
     this.lastBagBeltId = belt.id;
 
-    const sprite = pickSpriteForStage(this.stage.stage, this.skinId, this.finalRushActive);
+    const effectiveStage = this.stage.isEndless ? 24 : this.stage.stage;
+    const sprite = pickSpriteForStage(effectiveStage, this.skinId, this.finalRushActive);
 
     let special: SpecialKind = 'normal';
     const pool = this.stage.specialPool.filter((p) => p !== 'normal');
@@ -1011,7 +1012,7 @@ export class GameScene {
     }
 
     const isAirportItem = special === 'airport_item';
-    const propId = isAirportItem ? pickAirportItemPropForStage(this.stage.stage) : '';
+    const propId = isAirportItem ? pickAirportItemPropForStage(effectiveStage) : '';
     const visual = isAirportItem
       ? buildAirportItemOnBelt(propId)
       : buildSpriteBag(sprite.id, special);

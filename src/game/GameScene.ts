@@ -1385,14 +1385,14 @@ export class GameScene {
           strip.vel = Math.min(0, strip.vel * 0.4);
         }
       } else {
-        // Free damped spring flutter back through vertical into shadowed rest
-        const rest = Math.sin(this.elapsed * 2.2 + sIdx * 0.5) * 0.01;
+        // Free damped spring flutter back to vertical without clipping into the tunnel mouth
+        const rest = -0.012 + Math.sin(this.elapsed * 2.2 + sIdx * 0.5) * 0.008;
         const accel = -stripStiff * (strip.angle - rest) - stripDamp * strip.vel;
         strip.vel += accel * dt;
         strip.angle += strip.vel * dt;
       }
 
-      strip.angle = Math.max(-1.08, Math.min(0.28, strip.angle));
+      strip.angle = Math.max(-1.08, Math.min(0.01, strip.angle));
       strip.pivot.rotation.x = strip.angle;
 
       // Subtle light/shadow darkening inside the emitter tunnel when closed vs bright when pushed out

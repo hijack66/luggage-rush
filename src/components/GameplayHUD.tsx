@@ -1,0 +1,172 @@
+import { Pause, Plane, ShieldAlert } from 'lucide-react';
+import type { HudSnapshot } from '../game/types';
+import { BoardingPasses } from './BoardingPasses';
+import { ShapeBadge } from './ShapeBadge';
+
+interface GameplayHUDProps {
+  hud: HudSnapshot;
+  colorblindShapes: boolean;
+  isInteractive: boolean;
+  onPause: () => void;
+  onBeltTap: (beltId: string) => void;
+  onRejectContraband: () => void;
+}
+
+export function GameplayHUD({
+  hud,
+  colorblindShapes,
+  isInteractive,
+  onPause,
+  onBeltTap,
+  onRejectContraband,
+}: GameplayHUDProps) {
+  return (
+    <div className="ui-layer">
+      {/* Top Bar */}
+      <div className="hud-topbar">
+        <div className="hud-pill passes-pill">
+          <BoardingPasses passesLeft={hud.passesLeft} rippingIndex={hud.rippingPassIndex} />
+        </div>
+
+        <div className="hud-pill score-pill">
+          <div className="score-row">
+            <span className="score-val">{hud.score}</span>
+            {hud.chain >= 2 && <span className="chain-chip">×{hud.chain}</span>}
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${Math.round(hud.progress * 100)}%` }} />
+            <span
+              className="progress-plane"
+              style={{ left: `${Math.max(4, Math.min(96, hud.progress * 100))}%` }}
+            >
+              <Plane size={15} fill="currentColor" strokeWidth={1.8} />
+            </span>
+          </div>
+        </div>
+
+        <button
+          id="btn-pause"
+          className="pause-btn"
+          onClick={onPause}
+          aria-label="Pause game"
+        >
+          <Pause size={20} fill="currentColor" />
+        </button>
+      </div>
+
+      {/* Clickable 2D City+Flag Belt Signs */}
+      {isInteractive && (
+        <div className="bag-tags-layer">
+          {hud.beltSigns.map((sign) => (
+            <button
+              key={sign.beltId}
+              className={`belt-sign-btn belt-sign-${sign.side} ${sign.highlighted ? 'highlighted' : ''} ${
+                sign.pulseRight ? 'pulse-right' : ''
+              } ${sign.pulseWrong ? 'pulse-wrong' : ''}`}
+              style={{
+                top: sign.y,
+                ...(sign.side === 'left'
+                  ? { left: Math.max(10, sign.x - 52) }
+                  : { right: Math.max(10, (typeof window !== 'undefined' ? window.innerWidth : 420) - sign.x - 52) }),
+                background: sign.color,
+                color: sign.textColor,
+              }}
+              onClick={() => onBeltTap(sign.beltId)}
+              aria-label={`Sort to ${sign.city}`}
+            >
+              {colorblindShapes && <ShapeBadge shape={sign.shape} color={sign.textColor} size={13} />}
+              <span>{sign.flag}</span>
+              <span>{sign.city}</span>
+              <span className="belt-hotkey">{sign.hotkey}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Hovering / Bouncing Tags floating ABOVE each luggage item */}
+      <div className="bag-tags-layer">
+        {hud.tags.map((tag) => {
+          const isMysteryHidden = tag.special === 'mystery' && !tag.revealed;
+          const isContraband = tag.special === 'contraband';
+          return (
+            <div
+              key={tag.id}
+              className={`floating-bag-tag ${tag.isActive ? 'active' : ''} ${
+                isContraband ? 'contraband' : isMysteryHidden ? 'mystery' : tag.special
+              }`}
+              style={{
+                left: tag.x,
+                top: tag.y,
+                transform: `translate(-50%, -100%) scale(${tag.scale})`,
+              }}
+            >
+              {tag.special === 'vip' && (
+                <span className="tag-special-badge vip">★ VIP 2×</span>
+              )}
+              {tag.special === 'fragile' && (
+                <span className="tag-special-badge fragile">FRAGILE +50</span>
+              )}
+              {isContraband && (
+                <span className="tag-special-badge contraband">TAP TO REJECT</span>
+              )}
+
+              <div className="tag-pill">
+                {isContraband ? (
+                  <>
+                    <ShieldAlert size={15} />
+                    <span>X-RAY</span>
+                  </>
+                ) : isMysteryHidden ? (
+                  <span>? ? ?</span>
+                ) : (
+                  <>
+                    {colorblindShapes && (
+                      <span className="tag-shape-chip" style={{ background: tag.color }}>
+                        <ShapeBadge shape={tag.shape} color={tag.textColor} size={11} />
+                      </span>
+                    )}
+                    <span>{tag.flag}</span>
+                    <span>{tag.city}</span>
+                  </>
+                )}
+              </div>
+
+              {tag.special === 'vip' && (
+                <div className="tag-vip-bar">
+                  <span style={{ width: `${Math.round(tag.vipProgress * 100)}%` }} />
+                </div>
+              )}
+
+              <span className="tag-hover-stem" aria-hidden="true" />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Center Countdown Banner */}
+      {hud.bannerText && <div className="center-banner">{hud.bannerText}</div>}
+
+      {/* Floating Score & Chain Popups */}
+      {hud.popups.map((p) => (
+        <div key={p.id} className="score-popup" style={{ left: p.x, top: p.y }}>
+          <span className="score-popup-main" style={{ color: p.color }}>
+            {p.text}
+          </span>
+          {p.subtext && <span className="score-popup-sub">{p.subtext}</span>}
+        </div>
+      ))}
+
+      {/* Quick Reject Contraband Pill */}
+      {isInteractive && hud.hasContrabandOnBelt && (
+        <button
+          id="btn-reject-contraband"
+          className="reject-action-btn ui-interactive"
+          onClick={onRejectContraband}
+        >
+          <ShieldAlert size={18} />
+          <span>Reject contraband (Space)</span>
+        </button>
+      )}
+    </div>
+  );
+}

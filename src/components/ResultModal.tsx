@@ -1,4 +1,4 @@
-import { Check, Coins, Plane, Star, Trophy } from 'lucide-react';
+import { Award, Check, Coins, Plane, Star, Trophy, Zap } from 'lucide-react';
 import { AIRPORTS } from '../game/airports';
 import type { TranslationPack } from '../game/i18n';
 import type { AirportStage, StageResult } from '../game/types';
@@ -27,24 +27,27 @@ export function ResultModal({
   onHome,
   onMap,
 }: ResultModalProps) {
-  const hasNext = airport.stage < AIRPORTS.length;
+  const isEndless = Boolean(result.isEndless || airport.isEndless);
+  const hasNext = !isEndless && airport.stage < AIRPORTS.length;
   const nextAirport = hasNext ? AIRPORTS[airport.stage] : null;
 
   return (
     <>
-      <ConfettiCanvas active={result.won} />
+      <ConfettiCanvas active={result.won || Boolean(result.rankedUpTo)} />
       <div className="modal-backdrop">
         <div className="ticket-card" dir={isRtl ? 'rtl' : 'ltr'}>
           <div
             className="ticket-header"
             style={{
-              background: result.won
-                ? `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`
-                : 'linear-gradient(135deg, #ef2c56, #b91c40)',
+              background: isEndless
+                ? 'linear-gradient(135deg, #6366f1, #4f46e5)'
+                : result.won
+                  ? `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`
+                  : 'linear-gradient(135deg, #ef2c56, #b91c40)',
             }}
           >
             <span className="ticket-header-left">
-              {t.stageOf} {airport.stage} / {AIRPORTS.length}
+              {isEndless ? t.endlessRush.toUpperCase() : `${t.stageOf} ${airport.stage} / ${AIRPORTS.length}`}
             </span>
             <span className="ticket-header-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <CountryFlag flag={airport.flag} size={16} title={airport.country} /> {airport.city}
@@ -71,20 +74,24 @@ export function ResultModal({
             )}
 
             <h2 className="ticket-title">
-              {result.won
-                ? result.stars === 5
-                  ? t.win5
-                  : result.stars >= 4
-                    ? t.win4
-                    : t.win3
-                : t.loseTitle}
+              {isEndless
+                ? t.endlessComplete
+                : result.won
+                  ? result.stars === 5
+                    ? t.win5
+                    : result.stars >= 4
+                      ? t.win4
+                      : t.win3
+                  : t.loseTitle}
             </h2>
             <p className="ticket-subtitle" style={{ marginBottom: 8 }}>
-              {result.won
-                ? result.newUnlock && nextAirport
-                  ? `${t.unlockedCity} ${nextAirport.city}! ${t.everyBagRight}`
-                  : t.everyBagRight
-                : t.loseCopy}
+              {isEndless
+                ? `${result.correct} ${t.bagsLabel} · ${t.bestChain}: ×${result.bestChain}`
+                : result.won
+                  ? result.newUnlock && nextAirport
+                    ? `${t.unlockedCity} ${nextAirport.city}! ${t.everyBagRight}`
+                    : t.everyBagRight
+                  : t.loseCopy}
             </p>
 
             {/* Rewards chips */}
@@ -92,9 +99,17 @@ export function ResultModal({
               <span className="reward-chip coins">
                 <Coins size={14} /> +{result.coinsEarned} {t.coins}
               </span>
+              <span className="reward-chip xp">
+                <Zap size={13} /> +{result.xpEarned} {t.xpLabel}
+              </span>
               {result.newRecord && (
                 <span className="reward-chip record">
                   <Trophy size={13} /> {t.newRecord}
+                </span>
+              )}
+              {result.rankedUpTo && (
+                <span className="reward-chip rankup">
+                  <Award size={13} /> {t.rankedUp} {result.rankedUpTo}
                 </span>
               )}
             </div>
@@ -106,7 +121,7 @@ export function ResultModal({
               </div>
               <div className="stat-tile">
                 <span className="stat-value">
-                  {result.correct}/{result.total}
+                  {isEndless ? result.correct : `${result.correct}/${result.total}`}
                 </span>
                 <span className="stat-label">{t.correct}</span>
               </div>
@@ -116,7 +131,7 @@ export function ResultModal({
               </div>
             </div>
 
-            {result.won && (
+            {result.won && !isEndless && (
               <div className="star-checklist">
                 <span className={result.breakdown.passesStars === 3 ? 'met' : ''}>
                   {result.breakdown.passesStars === 3 && <Check size={12} />} {result.breakdown.passesStars}/3
@@ -155,7 +170,7 @@ export function ResultModal({
               </button>
             )}
 
-            {result.won ? (
+            {result.won && !isEndless ? (
               <div className="modal-btn-row">
                 <button className="toy-btn toy-btn-soft" onClick={onRetry}>
                   {t.replay}

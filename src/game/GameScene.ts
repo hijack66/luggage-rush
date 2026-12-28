@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRPORTS } from './airports';
+import { AIRPORTS, TWIST_DESCRIPTIONS } from './airports';
 import { audio } from './audio';
 import { buildLandmark } from './landmarks';
 import {
@@ -18,6 +18,7 @@ import type {
   HudSnapshot,
   ProjectedBagTag,
   ProjectedBeltSign,
+  RunTelemetry,
   SpecialKind,
   StageResult,
 } from './types';
@@ -245,13 +246,27 @@ export class GameScene {
   private spawnTimer = 0;
   private countdownTimer = 0;
   private bannerText: string | null = null;
-  private bannerTone: 'normal' | 'fever' | 'rush' = 'normal';
+  private bannerTone: 'normal' | 'fever' | 'rush' | 'slowmo' | 'golden' | 'boss' = 'normal';
   private bannerClearTimer = 0;
   private shakeTime = 0;
   private shakeMag = 0;
   private elapsed = 0;
   private hudEmitAccum = 0;
   private lastBagBeltId = '';
+  // v10 progression, twists, power-up & telemetry state
+  private slowMoPoints = 0;
+  private readonly slowMoTarget = 6;
+  private slowMoTimer = 0;
+  private readonly slowMoDuration = 4.5;
+  private hitstopTimer = 0;
+  private twistCycleTimer = 9.0;
+  private twistActiveTimer = 0;
+  private convoyQueued = false;
+  private endlessMilestone = 10;
+  private telAirportItemsPassed = 0;
+  private telVipSorted = 0;
+  private telFeverTriggered = false;
+  private telSlowMoUsed = 0;
   private baseCamPos = new THREE.Vector3(0, 12.6, 8.6);
   private baseCamLook = new THREE.Vector3(0, 0, 1.0);
 
@@ -664,6 +679,17 @@ export class GameScene {
     this.bannerText = null;
     this.bannerTone = 'normal';
     this.bannerClearTimer = 0;
+    this.slowMoPoints = 0;
+    this.slowMoTimer = 0;
+    this.hitstopTimer = 0;
+    this.twistCycleTimer = stage.twist === 'turbo_surge' ? 8.5 : 9.0;
+    this.twistActiveTimer = 0;
+    this.convoyQueued = false;
+    this.endlessMilestone = 10;
+    this.telAirportItemsPassed = 0;
+    this.telVipSorted = 0;
+    this.telFeverTriggered = false;
+    this.telSlowMoUsed = 0;
     this.phase = mode === 'showcase' ? 'active' : 'briefing';
 
     this.resize();
@@ -842,7 +868,12 @@ export class GameScene {
     if (this.mode !== 'gameplay') return;
     this.phase = 'countdown';
     this.countdownTimer = 1.05;
-    this.bannerText = 'Let the rush begin!';
+    this.bannerText = this.stage.isBoss
+      ? 'BOSS SHIFT! +80🪙'
+      : this.stage.isEndless
+        ? 'ENDLESS RUSH!'
+        : 'Let the rush begin!';
+    this.bannerTone = this.stage.isBoss ? 'boss' : this.stage.isEndless ? 'rush' : 'normal';
     audio.setMusicMode('gameplay');
     audio.setBeltRunning(true);
     audio.playAirportChime(0, 0.3);
@@ -870,6 +901,49 @@ export class GameScene {
   public restartStage(): void {
     this.configureStage(this.stage, 'gameplay');
     this.startStage();
+  }
+
+  public activateSlowMo(): void {
+    if (
+      this.mode !== 'gameplay' ||
+      this.phase !== 'active' ||
+      this.slowMoPoints < this.slowMoTarget ||
+      this.slowMoTimer > 0
+    ) {
+      return;
+    }
+    this.slowMoPoints = 0;
+    this.slowMoTimer = this.slowMoDuration;
+    this.telSlowMoUsed++;
+    if (!this.reduceMotion) this.hitstopTimer = 0.045;
+    this.bannerText = 'SLOW-MO!';
+    this.bannerTone = 'slowmo';
+    this.bannerClearTimer = 1.2;
+    audio.playSlowMo(true);
+    this.spawnParticles(0, 1.5, 1.2, '#22d3ee', 18);
+    try { navigator.vibrate?.([18, 22, 18]); } catch { /* noop */ }
+    this.emitHud();
+  }
+
+  private chargeSlowMo(): void {
+    if (this.slowMoTimer > 0) return;
+    const prevReady = this.slowMoPoints >= this.slowMoTarget;
+    this.slowMoPoints = Math.min(this.slowMoTarget, this.slowMoPoints + 1);
+    if (!prevReady && this.slowMoPoints >= this.slowMoTarget) {
+      this.addPopup(0, 2.2, 0.2, 'SLOW-MO READY!', '#06b6d4', 'Tap ⚡ or Shift');
+    }
+  }
+
+  private checkEndlessMilestone(): void {
+    if (!this.stage.isEndless) return;
+    if (this.sortedCorrect >= this.endlessMilestone) {
+      this.bannerText = `${this.endlessMilestone} BAGS! SPEED UP!`;
+      this.bannerTone = 'rush';
+      this.bannerClearTimer = 1.45;
+      audio.playTurboSurge();
+      this.spawnParticles(0, 1.7, 0.8, '#ff7a29', 16);
+      this.endlessMilestone += 10;
+    }
   }
 
   public sortActiveToBelt(beltId: string): void {
@@ -922,9 +996,11 @@ export class GameScene {
     let special: SpecialKind = 'normal';
     const pool = this.stage.specialPool.filter((p) => p !== 'normal');
     if (pool.length > 0) {
+      const hyperBoost = this.stage.twist === 'hyper_hub' ? 0.1 : 0;
+      const specialChance = Math.min(0.55, (this.finalRushActive ? 0.42 : 0.34) + hyperBoost);
       if (this.stage.introduces && this.spawnedCount === 2) {
         special = this.stage.introduces;
-      } else if (this.spawnedCount >= 1 && Math.random() < (this.finalRushActive ? 0.42 : 0.34)) {
+      } else if (this.spawnedCount >= 1 && Math.random() < specialChance) {
         special = pool[Math.floor(Math.random() * pool.length)];
       }
     }
@@ -990,12 +1066,23 @@ export class GameScene {
         this.chain++;
         this.bestChain = Math.max(this.bestChain, this.chain);
         this.sortedCorrect++;
+        this.chargeSlowMo();
         let pts = 100 + Math.min(100, (this.chain - 1) * 10);
+        if (this.stage.twist === 'hyper_hub') {
+          pts = Math.round(pts * 1.15);
+        }
+        const surgeBonus = this.stage.twist === 'turbo_surge' && this.twistActiveTimer > 0;
+        if (surgeBonus) pts += 25;
         let label = `+${pts}`;
-        let sub: string | undefined = this.chain >= 3 ? `×${this.chain} chain!` : undefined;
+        let sub: string | undefined = surgeBonus
+          ? 'SURGE +25!'
+          : this.chain >= 3
+            ? `×${this.chain} chain!`
+            : undefined;
         let col = '#10b981';
 
         if (bag.special === 'vip' && bag.vipTimer > 0) {
+          this.telVipSorted++;
           pts *= 2;
           label = `+${pts}`;
           sub = 'VIP 2×!';
@@ -1010,11 +1097,20 @@ export class GameScene {
         // Hit ×5 chain -> trigger FEVER MODE (2x points + glowing gold belt!)
         if (!this.feverActive && this.chain >= 5) {
           this.feverActive = true;
+          this.telFeverTriggered = true;
+          if (!this.reduceMotion) this.hitstopTimer = 0.045;
           this.bannerText = 'FEVER ×2!';
           this.bannerTone = 'fever';
           this.bannerClearTimer = 1.35;
           this.spawnParticles(bag.x, 1.4, bag.z, '#ffcf2e', 16);
           try { navigator.vibrate?.([20, 30, 35]); } catch { /* noop */ }
+        } else if (this.chain === 10) {
+          if (!this.reduceMotion) this.hitstopTimer = 0.045;
+          this.bannerText = '×10 UNSTOPPABLE!';
+          this.bannerTone = 'fever';
+          this.bannerClearTimer = 1.5;
+          this.spawnParticles(bag.x, 1.5, bag.z, '#ffd036', 24);
+          try { navigator.vibrate?.([25, 25, 50]); } catch { /* noop */ }
         } else {
           try { navigator.vibrate?.(14); } catch { /* noop */ }
         }
@@ -1026,17 +1122,20 @@ export class GameScene {
           col = '#f59e0b';
         }
 
+        const goldenActive = this.stage.twist === 'golden_hour' && this.twistActiveTimer > 0;
         const rareBonus = bag.bonusCoins || 0;
-        this.coinsEarned +=
-          (this.feverActive ? 10 : bag.special === 'vip' || bag.special === 'fragile' ? 8 : 5) +
-          rareBonus;
-        if (rareBonus > 0) {
+        const baseCoins = this.feverActive ? 10 : bag.special === 'vip' || bag.special === 'fragile' ? 8 : 5;
+        this.coinsEarned += (goldenActive ? baseCoins * 2 : baseCoins) + rareBonus;
+        if (goldenActive && rareBonus <= 0) {
+          sub = sub ? `${sub} · 2×🪙` : 'GOLDEN 2×🪙';
+        } else if (rareBonus > 0) {
           sub = sub ? `${sub} · +${rareBonus}🪙` : `Rare +${rareBonus}🪙`;
         }
         this.score += pts;
         audio.playCorrect(this.chain, bag.special === 'vip' || this.feverActive);
         this.spawnParticles(bag.x, 0.85, bag.z, this.feverActive ? '#ffcf2e' : belt.def.color, 10);
         this.addPopup(bag.x, 1.85, bag.z, label, col, sub);
+        this.checkEndlessMilestone();
       } else {
         belt.pulseWrong = 0.65;
         this.burnBoardingPass(
@@ -1056,7 +1155,7 @@ export class GameScene {
   }
 
   private maybeTriggerFinalRush(): void {
-    if (this.finalRushActive || this.passesLeft <= 0) return;
+    if (this.stage.isEndless || this.finalRushActive || this.passesLeft <= 0) return;
     const threshold = Math.floor(this.stage.totalBags * 0.72);
     if (this.processedCount >= threshold && this.processedCount < this.stage.totalBags) {
       this.finalRushActive = true;
@@ -1078,21 +1177,33 @@ export class GameScene {
     this.chain++;
     this.bestChain = Math.max(this.bestChain, this.chain);
     this.sortedCorrect++;
+    this.chargeSlowMo();
     let pts = 120 + Math.min(60, (this.chain - 1) * 10);
     if (!this.feverActive && this.chain >= 5) {
       this.feverActive = true;
+      this.telFeverTriggered = true;
+      if (!this.reduceMotion) this.hitstopTimer = 0.045;
       this.bannerText = 'FEVER ×2!';
       this.bannerTone = 'fever';
       this.bannerClearTimer = 1.35;
+    } else if (this.chain === 10) {
+      if (!this.reduceMotion) this.hitstopTimer = 0.045;
+      this.bannerText = '×10 UNSTOPPABLE!';
+      this.bannerTone = 'fever';
+      this.bannerClearTimer = 1.5;
+      this.spawnParticles(bag.x, 1.5, bag.z, '#ffd036', 24);
     }
     if (this.feverActive) pts *= 2;
-    this.coinsEarned += this.feverActive ? 12 : 8;
+    const goldenActive = this.stage.twist === 'golden_hour' && this.twistActiveTimer > 0;
+    const baseCoins = this.feverActive ? 12 : 8;
+    this.coinsEarned += goldenActive ? baseCoins * 2 : baseCoins;
     this.score += pts;
     audio.playRejectGood();
     try { navigator.vibrate?.(18); } catch { /* noop */ }
     this.spawnParticles(bag.x, 0.9, bag.z, '#10b981', 12);
     this.addPopup(bag.x, 1.9, bag.z, `+${pts}`, '#10b981', this.feverActive ? 'FEVER Blocked!' : 'Blocked!');
     this.processedCount++;
+    this.checkEndlessMilestone();
     this.maybeTriggerFinalRush();
     this.checkStageOutcome();
   }
@@ -1112,32 +1223,49 @@ export class GameScene {
     this.addPopup(x, 1.95, z, 'Pass ripped!', '#ef2c56', reason);
   }
 
+  private buildTelemetry(wonPerfect: boolean): RunTelemetry {
+    return {
+      sortedBags: this.sortedCorrect,
+      airportItemsPassed: this.telAirportItemsPassed,
+      vipSorted: this.telVipSorted,
+      maxChain: this.bestChain,
+      feverTriggered: this.telFeverTriggered,
+      slowMoUsed: this.telSlowMoUsed,
+      wonPerfect,
+    };
+  }
+
   private checkStageOutcome(): void {
     if (this.mode !== 'gameplay' || this.phase === 'won' || this.phase === 'lost') return;
     if (this.passesLeft <= 0) {
       this.phase = 'lost';
       audio.setMusicMode('ambient');
       audio.playLose();
+      const xpEarned = Math.max(10, this.sortedCorrect * 6);
       this.callbacks.onStageComplete({
         won: false,
         score: this.score,
         targetScore: this.stage.targetScore,
         targetChain: this.stage.targetChain,
         correct: this.sortedCorrect,
-        total: this.stage.totalBags,
+        total: this.stage.isEndless ? this.processedCount : this.stage.totalBags,
         bestChain: this.bestChain,
         passesLeft: 0,
         stars: 0,
         breakdown: { passesStars: 0, scoreStar: false, chainStar: false },
-        coinsEarned: Math.max(5, Math.floor(this.coinsEarned * 0.4)),
+        coinsEarned: Math.max(5, Math.floor(this.coinsEarned * (this.stage.isEndless ? 0.85 : 0.4))),
         newRecord: false,
         newUnlock: false,
+        isEndless: Boolean(this.stage.isEndless),
+        isBoss: Boolean(this.stage.isBoss),
+        xpEarned,
+        telemetry: this.buildTelemetry(false),
       });
       this.emitHud();
       return;
     }
 
-    if (this.processedCount >= this.stage.totalBags) {
+    if (!this.stage.isEndless && this.processedCount >= this.stage.totalBags) {
       this.phase = 'won';
       audio.setMusicMode('ambient');
       audio.playWin();
@@ -1147,7 +1275,13 @@ export class GameScene {
       const scoreStar = this.score >= this.stage.targetScore;
       const chainStar = this.bestChain >= this.stage.targetChain;
       const stars = Math.min(5, passesStars + (scoreStar ? 1 : 0) + (chainStar ? 1 : 0));
-      const clearCoins = 40 + this.coinsEarned + (stars === 5 ? 50 : 0);
+      const bossBonus = this.stage.isBoss ? 80 : 0;
+      const clearCoins = 40 + this.coinsEarned + (stars === 5 ? 50 : 0) + bossBonus;
+      const xpEarned =
+        this.sortedCorrect * 6 +
+        40 +
+        (this.stage.isBoss ? 60 : 0) +
+        (stars === 5 ? 30 : 0);
 
       this.callbacks.onStageComplete({
         won: true,
@@ -1163,6 +1297,10 @@ export class GameScene {
         coinsEarned: clearCoins,
         newRecord: false,
         newUnlock: false,
+        isEndless: false,
+        isBoss: Boolean(this.stage.isBoss),
+        xpEarned,
+        telemetry: this.buildTelemetry(this.passesLeft === 3),
       });
       this.emitHud();
     }
@@ -1334,6 +1472,11 @@ export class GameScene {
       this.rejectActiveContraband();
       return;
     }
+    if (key === 'shift' || key === 'q') {
+      e.preventDefault();
+      this.activateSlowMo();
+      return;
+    }
     if (key === 'arrowleft' || key === 'a') {
       const left = this.sideBelts.find((b) => b.def.side === 'left');
       if (left && this.sideBelts.length === 2) {
@@ -1386,15 +1529,77 @@ export class GameScene {
     this.lastTime = now;
     this.elapsed += dt;
 
+    // Micro-hitstop impact frame for FEVER, ×10, and Slow-Mo activation
+    let simDt = dt;
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      simDt = dt * 0.15;
+    }
+
+    // Slow-Mo power-up countdown
+    if (this.slowMoTimer > 0 && this.phase === 'active') {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+      if (this.slowMoTimer <= 0) {
+        audio.playSlowMo(false);
+      }
+    }
+    const slowMult = this.slowMoTimer > 0 ? 0.48 : 1.0;
+    const stepDt = simDt * slowMult;
+
+    // Periodic regional terminal twists during active gameplay
+    const twist = this.stage.twist;
+    if (
+      this.mode === 'gameplay' &&
+      this.phase === 'active' &&
+      (twist === 'turbo_surge' || twist === 'golden_hour')
+    ) {
+      if (this.twistActiveTimer > 0) {
+        this.twistActiveTimer = Math.max(0, this.twistActiveTimer - simDt);
+        if (this.twistActiveTimer <= 0) {
+          this.twistCycleTimer = twist === 'turbo_surge' ? 11.5 : 13.0;
+        }
+      } else {
+        this.twistCycleTimer -= simDt;
+        if (this.twistCycleTimer <= 0) {
+          this.twistActiveTimer = twist === 'turbo_surge' ? 3.6 : 5.0;
+          if (twist === 'turbo_surge') {
+            audio.playTurboSurge();
+            this.bannerText = 'SURGE +25!';
+            this.bannerTone = 'rush';
+            this.bannerClearTimer = 1.2;
+          } else {
+            audio.playAirportChime(0, 0.25);
+            this.bannerText = 'GOLDEN 2× COINS!';
+            this.bannerTone = 'golden';
+            this.bannerClearTimer = 1.3;
+          }
+        }
+      }
+    }
+
     // Spin fan & scroll belts even during briefing for cozy living world!
     const beltMoving = this.phase !== 'paused';
     const rushBoost = this.finalRushActive ? 1.24 : 1.0;
-    const speed = this.stage.beltSpeed * rushBoost;
+    const surgeActive = twist === 'turbo_surge' && this.twistActiveTimer > 0;
+    const goldenActive = twist === 'golden_hour' && this.twistActiveTimer > 0;
+    const surgeMult = surgeActive ? 1.22 : 1.0;
+    const endlessMult = this.stage.isEndless
+      ? Math.min(1.65, 1 + Math.floor(this.sortedCorrect / 10) * 0.08)
+      : 1.0;
+    const speed = this.stage.beltSpeed * rushBoost * surgeMult * endlessMult * slowMult;
 
-    // Pulse golden side rails during FEVER mode or FINAL RUSH!
-    if (this.feverActive || this.finalRushActive) {
+    // Pulse side rails for Slow-Mo (cyan), FEVER / Golden Hour (gold), or Final Rush / Surge (orange)
+    if (this.slowMoTimer > 0) {
+      const pulse = 0.52 + Math.sin(this.elapsed * 9) * 0.3;
+      this.mainRailGoldMat.emissive.set('#06b6d4');
+      this.mainRailGoldMat.emissiveIntensity = pulse;
+    } else if (this.feverActive || goldenActive) {
       const pulse = 0.45 + Math.sin(this.elapsed * 12) * 0.35;
-      this.mainRailGoldMat.emissive.set(this.feverActive ? '#ffbf21' : '#ff5a29');
+      this.mainRailGoldMat.emissive.set('#ffbf21');
+      this.mainRailGoldMat.emissiveIntensity = pulse;
+    } else if (this.finalRushActive || surgeActive) {
+      const pulse = 0.45 + Math.sin(this.elapsed * 14) * 0.35;
+      this.mainRailGoldMat.emissive.set('#ff5a29');
       this.mainRailGoldMat.emissiveIntensity = pulse;
     } else {
       this.mainRailGoldMat.emissiveIntensity = 0;
@@ -1409,16 +1614,16 @@ export class GameScene {
     }
 
     if (beltMoving) {
-      this.emitterFan.rotation.y += dt * (this.phase === 'active' ? 6.5 : 3.2);
-      this.mainBeltTex.offset.y += dt * speed * 0.34;
+      this.emitterFan.rotation.y += stepDt * (this.phase === 'active' ? 6.5 : 3.2);
+      this.mainBeltTex.offset.y += simDt * speed * 0.34;
       this.sideBelts.forEach((b) => {
-        b.texture.offset.x += dt * 1.15 * (b.xDir === -1 ? 1 : -1);
+        b.texture.offset.x += stepDt * 1.15 * (b.xDir === -1 ? 1 : -1);
         b.pulseRight = Math.max(0, b.pulseRight - dt);
         b.pulseWrong = Math.max(0, b.pulseWrong - dt);
       });
 
       // Animate airplane shadow sweeping diagonally across airport
-      this.planeShadowT += dt;
+      this.planeShadowT += stepDt;
       if (this.planeShadowT > 9.5) this.planeShadowT = -2;
       if (this.planeShadowT >= 0 && this.planeShadowT <= 4.2) {
         const u = this.planeShadowT / 4.2;
@@ -1504,12 +1709,27 @@ export class GameScene {
 
     // Active spawning
     if (this.phase === 'active') {
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0 && this.spawnedCount < this.stage.totalBags) {
+      this.spawnTimer -= stepDt;
+      const canSpawn = this.stage.isEndless || this.spawnedCount < this.stage.totalBags;
+      if (this.spawnTimer <= 0 && canSpawn) {
         this.spawnGameplayBag();
-        const ramp = 1 - (this.spawnedCount / this.stage.totalBags) * 0.16;
-        const rushGap = this.finalRushActive ? 0.78 : 1.0;
-        this.spawnTimer = this.stage.spawnInterval * ramp * rushGap;
+        if (this.stage.isEndless) {
+          this.spawnTimer = Math.max(1.05, 2.0 - Math.floor(this.sortedCorrect / 10) * 0.09);
+        } else if (
+          this.stage.twist === 'convoy_pair' &&
+          !this.convoyQueued &&
+          this.spawnedCount % 5 === 3 &&
+          this.spawnedCount < this.stage.totalBags
+        ) {
+          this.convoyQueued = true;
+          this.spawnTimer = 0.72;
+        } else {
+          const ramp = 1 - (this.spawnedCount / this.stage.totalBags) * 0.16;
+          const rushGap = this.finalRushActive ? 0.78 : 1.0;
+          const breather = this.convoyQueued ? 1.18 : 1.0;
+          this.convoyQueued = false;
+          this.spawnTimer = this.stage.spawnInterval * ramp * rushGap * breather;
+        }
       }
     }
 
@@ -1527,7 +1747,7 @@ export class GameScene {
     if (this.phase !== 'paused') {
       for (let i = this.bags.length - 1; i >= 0; i--) {
         const b = this.bags[i];
-        b.bobPhase += dt * 4.5;
+        b.bobPhase += stepDt * 4.5;
 
         // Special animations
         if (b.visual.beacon) {
@@ -1535,11 +1755,11 @@ export class GameScene {
           bi.emissiveIntensity = 0.55 + Math.sin(this.elapsed * 12) * 0.55;
         }
         if (b.visual.halo) {
-          b.visual.halo.rotation.z += dt * 2.2;
+          b.visual.halo.rotation.z += stepDt * 2.2;
         }
 
         if (b.state === 'riding') {
-          b.z += dt * speed;
+          b.z += simDt * speed;
           b.y = 0.3 + (this.reduceMotion ? 0 : Math.abs(Math.sin(b.bobPhase)) * 0.05);
 
           // Mystery bag reveals halfway down the belt!
@@ -1550,7 +1770,7 @@ export class GameScene {
           }
 
           if (b.special === 'vip' && b.vipTimer > 0) {
-            b.vipTimer = Math.max(0, b.vipTimer - dt);
+            b.vipTimer = Math.max(0, b.vipTimer - stepDt);
           }
 
           // Showcase auto-sort neatly onto matching belt
@@ -1569,23 +1789,43 @@ export class GameScene {
               this.chain++;
               this.bestChain = Math.max(this.bestChain, this.chain);
               this.sortedCorrect++;
+              this.telAirportItemsPassed++;
+              this.chargeSlowMo();
+              if (!this.feverActive && this.chain >= 5) {
+                this.feverActive = true;
+                this.telFeverTriggered = true;
+                if (!this.reduceMotion) this.hitstopTimer = 0.045;
+                this.bannerText = 'FEVER ×2!';
+                this.bannerTone = 'fever';
+                this.bannerClearTimer = 1.35;
+              } else if (this.chain === 10) {
+                if (!this.reduceMotion) this.hitstopTimer = 0.045;
+                this.bannerText = '×10 UNSTOPPABLE!';
+                this.bannerTone = 'fever';
+                this.bannerClearTimer = 1.5;
+                this.spawnParticles(0, 1.5, this.dropZ - 0.8, '#ffd036', 24);
+              }
               const pts = this.feverActive ? 240 : 120;
               this.score += pts;
-              this.coinsEarned += 6;
+              this.coinsEarned += goldenActive ? 12 : 6;
               audio.playCorrect(this.chain, false);
               this.spawnParticles(0, 0.9, this.dropZ - 0.8, '#10b981', 10);
               this.addPopup(0, 1.45, this.dropZ - 0.8, `+${pts}`, '#10b981', 'Passed safely!');
+              this.checkEndlessMilestone();
             } else if (b.special === 'contraband') {
               // Safely dropped contraband into the reject bin!
               this.sortedCorrect++;
+              this.chargeSlowMo();
               const pts = 120;
               this.score += pts;
               audio.playRejectGood();
               this.addPopup(0, 1.4, this.dropZ - 0.8, `+${pts}`, '#10b981', 'Rejected!');
+              this.checkEndlessMilestone();
             } else {
               this.burnBoardingPass(0, this.dropZ - 0.6, 'Missed bag!');
             }
             this.processedCount++;
+            this.maybeTriggerFinalRush();
             this.checkStageOutcome();
           }
         } else if (b.state === 'sorting' && b.targetBelt) {
@@ -1732,6 +1972,19 @@ export class GameScene {
       };
     });
 
+    const twistActive =
+      this.stage.twist === 'foggy_terminal' ||
+      this.stage.twist === 'convoy_pair' ||
+      this.stage.twist === 'hyper_hub'
+        ? this.stage.twist
+        : this.twistActiveTimer > 0
+          ? this.stage.twist
+          : 'none';
+    const twistLabel =
+      this.stage.twist !== 'none'
+        ? TWIST_DESCRIPTIONS[this.stage.twist].badge
+        : null;
+
     this.callbacks.onHudUpdate({
       score: this.score,
       chain: this.chain,
@@ -1742,9 +1995,20 @@ export class GameScene {
       processed: this.processedCount,
       totalBags: this.stage.totalBags,
       progress:
-        this.stage.totalBags > 0 ? Math.min(1, this.processedCount / this.stage.totalBags) : 0,
+        this.stage.isEndless
+          ? Math.min(1, (this.sortedCorrect % 10) / 10)
+          : this.stage.totalBags > 0
+            ? Math.min(1, this.processedCount / this.stage.totalBags)
+            : 0,
       feverActive: this.feverActive,
       finalRushActive: this.finalRushActive,
+      slowMoCharge: Math.min(1, this.slowMoPoints / this.slowMoTarget),
+      slowMoActive: this.slowMoTimer > 0,
+      slowMoLeft: Math.max(0, Math.min(1, this.slowMoTimer / this.slowMoDuration)),
+      twistActive,
+      twistLabel,
+      isEndless: Boolean(this.stage.isEndless),
+      isBoss: Boolean(this.stage.isBoss),
       coinsEarnedSoFar: this.coinsEarned,
       hasContrabandOnBelt: this.bags.some(
         (b) => b.state === 'riding' && b.special === 'contraband',

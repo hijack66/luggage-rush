@@ -1,8 +1,11 @@
 import { useRef } from 'react';
 import {
+  Award,
   ChevronLeft,
   ChevronRight,
   Coins,
+  Crown,
+  Infinity as InfinityIcon,
   Lock,
   Plane,
   Play,
@@ -12,7 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { AIRPORTS, REGIONS } from '../game/airports';
+import { AIRPORTS, REGIONS, TWIST_DESCRIPTIONS } from '../game/airports';
 import { audio } from '../game/audio';
 import type { TranslationPack } from '../game/i18n';
 import type { StageRecord } from '../game/types';
@@ -23,6 +26,8 @@ interface GlobeScreenProps {
   selectedStage: number;
   unlockedStage: number;
   coins: number;
+  endlessBestScore: number;
+  hasClaimableMission: boolean;
   equippedSkin: string;
   stageRecords: Record<string, StageRecord>;
   t: TranslationPack;
@@ -30,6 +35,8 @@ interface GlobeScreenProps {
   onSelectStage: (stage: number) => void;
   onOpenAirport: (stage: number) => void;
   onQuickStart: () => void;
+  onStartEndless: () => void;
+  onOpenMissions: () => void;
   onOpenShop: () => void;
   onOpenSettings: () => void;
 }
@@ -38,6 +45,8 @@ export function GlobeScreen({
   selectedStage,
   unlockedStage,
   coins,
+  endlessBestScore,
+  hasClaimableMission,
   equippedSkin,
   stageRecords,
   t,
@@ -45,6 +54,8 @@ export function GlobeScreen({
   onSelectStage,
   onOpenAirport,
   onQuickStart,
+  onStartEndless,
+  onOpenMissions,
   onOpenShop,
   onOpenSettings,
 }: GlobeScreenProps) {
@@ -55,6 +66,8 @@ export function GlobeScreen({
   const record = stageRecords[airport.id];
   const isLocked = airport.stage > unlockedStage;
   const totalStars = Object.values(stageRecords).reduce((sum, r) => sum + r.stars, 0);
+  const endlessUnlocked = unlockedStage >= 2;
+  const twistMeta = airport.twist !== 'none' ? TWIST_DESCRIPTIONS[airport.twist] : null;
 
   const handleStep = (delta: number) => {
     const next = Math.max(1, Math.min(AIRPORTS.length, selectedStage + delta));
@@ -66,7 +79,7 @@ export function GlobeScreen({
 
   return (
     <div className="globe-screen world-map-bg">
-      {/* Top Bar — always fullscreen, clean Settings button only */}
+      {/* Top Bar — Shop + Missions + Settings (fits cleanly at 393px width) */}
       <div className="globe-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
@@ -79,12 +92,16 @@ export function GlobeScreen({
             <Coins size={14} color="#e09a00" fill="#ffcf2e" />
             <span>{coins}</span>
           </button>
-          <div className="globe-progress-pill compact-hide">
-            <Star size={14} fill="#ffbf21" color="#ffbf21" />
-            <span>
-              {totalStars}/{AIRPORTS.length * 5}
-            </span>
-          </div>
+          <button
+            id="btn-globe-missions"
+            className="globe-progress-pill missions-chip"
+            onClick={onOpenMissions}
+            aria-label={t.missions}
+          >
+            <Award size={15} color="#4f46e5" />
+            <span>{t.missions}</span>
+            {hasClaimableMission && <span className="notif-dot" aria-label="Reward ready" />}
+          </button>
         </div>
 
         <button
@@ -130,7 +147,7 @@ export function GlobeScreen({
         </button>
       </div>
 
-      {/* Bottom Stage Card with Region Tabs + 5 Stars + Actions */}
+      {/* Bottom Stage Card with Region Tabs + 5 Stars + Boss/Twist Badges + Actions */}
       <div className="globe-card ui-interactive" dir={isRtl ? 'rtl' : 'ltr'}>
         <div className="region-tabs" role="tablist" aria-label="World regions">
           {REGIONS.map((reg) => {
@@ -152,10 +169,29 @@ export function GlobeScreen({
           })}
         </div>
 
-        <p className="globe-card-stage">
-          {t.stageOf} {airport.stage} / {AIRPORTS.length} · {totalStars}/{AIRPORTS.length * 5}★
-          {isLocked && ` · ${t.locked}`}
-        </p>
+        <div className="globe-card-stage-row">
+          <p className="globe-card-stage">
+            {t.stageOf} {airport.stage} / {AIRPORTS.length} · {totalStars}/{AIRPORTS.length * 5}★
+            {isLocked && ` · ${t.locked}`}
+          </p>
+          {(airport.isBoss || twistMeta) && (
+            <div className="stage-badge-row">
+              {airport.isBoss && (
+                <span className="boss-badge">
+                  <Crown size={10} /> BOSS +80🪙
+                </span>
+              )}
+              {twistMeta && (
+                <span
+                  className="twist-badge"
+                  style={{ background: twistMeta.color }}
+                >
+                  {twistMeta.badge}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="globe-card-nav" dir="ltr">
           <button
@@ -233,21 +269,46 @@ export function GlobeScreen({
             )}
           </button>
 
-          {selectedStage !== unlockedStage && (
+          <div className="globe-secondary-cta-row">
+            {selectedStage !== unlockedStage && (
+              <button
+                id="btn-tap-to-start"
+                className="toy-btn toy-btn-soft globe-card-cta"
+                style={{ padding: '9px 12px', fontSize: '0.84rem', flex: 1 }}
+                onClick={onQuickStart}
+              >
+                <Play size={14} fill="currentColor" />
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <CountryFlag flag={highestUnlocked.flag} size={14} title={highestUnlocked.country} />
+                  {highestUnlocked.city}
+                </span>
+              </button>
+            )}
+
             <button
-              id="btn-tap-to-start"
-              className="toy-btn toy-btn-soft globe-card-cta"
-              style={{ padding: '10px 16px', fontSize: '0.92rem' }}
-              onClick={onQuickStart}
+              id="btn-endless-rush"
+              className={`toy-btn endless-btn ${endlessUnlocked ? '' : 'toy-btn-locked'}`}
+              style={{ flex: 1 }}
+              disabled={!endlessUnlocked}
+              onClick={onStartEndless}
+              aria-label={t.endlessRush}
             >
-              <Play size={15} fill="currentColor" />
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {t.startCity}{' '}
-                <CountryFlag flag={highestUnlocked.flag} size={16} title={highestUnlocked.country} />{' '}
-                {highestUnlocked.city}
-              </span>
+              {endlessUnlocked ? (
+                <>
+                  <InfinityIcon size={16} strokeWidth={2.6} />
+                  <span>
+                    {t.endlessRush}
+                    {endlessBestScore > 0 ? ` · ${endlessBestScore}` : ''}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Lock size={14} />
+                  <span>{t.clearStage1Endless}</span>
+                </>
+              )}
             </button>
-          )}
+          </div>
         </div>
       </div>
     </div>

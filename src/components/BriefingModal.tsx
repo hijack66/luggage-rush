@@ -1,5 +1,5 @@
 import { Plane } from 'lucide-react';
-import { AIRPORTS, SPECIAL_DESCRIPTIONS } from '../game/airports';
+import { AIRPORTS, SPECIAL_DESCRIPTIONS, TWIST_DESCRIPTIONS } from '../game/airports';
 import type { TranslationPack } from '../game/i18n';
 import { getTierUnlockForStage } from '../game/spriteCatalog';
 import type { AirportStage } from '../game/types';
@@ -89,8 +89,9 @@ export function BriefingModal({
   onBack,
 }: BriefingModalProps) {
   const introSpec = airport.introduces ? SPECIAL_DESCRIPTIONS[airport.introduces] : null;
-  const tierUnlock = getTierUnlockForStage(airport.stage);
-  const meta = getBoardingMeta(airport.stage);
+  const twistMeta = airport.twist !== 'none' ? TWIST_DESCRIPTIONS[airport.twist] : null;
+  const tierUnlock = airport.isEndless ? null : getTierUnlockForStage(airport.stage);
+  const meta = getBoardingMeta(airport.isEndless ? 99 : airport.stage);
   const primaryDest = airport.belts[0];
   const displayName = formatPassengerName(playerName);
 
@@ -101,16 +102,22 @@ export function BriefingModal({
         <div
           className="bp-header"
           style={{
-            background: `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`,
+            background: airport.isBoss
+              ? 'linear-gradient(135deg, #f59e0b, #b45309)'
+              : `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`,
           }}
         >
           <div className="bp-brand">
             <Plane size={17} strokeWidth={2.4} />
             <span>NMB AIR</span>
-            <span className="bp-badge-class">EXPRESS</span>
+            <span className="bp-badge-class">
+              {airport.isBoss ? 'BOSS' : airport.isEndless ? 'ENDLESS' : 'EXPRESS'}
+            </span>
           </div>
           <span className="bp-stage-pill">
-            {t.stageOf.toUpperCase()} {airport.stage}/{AIRPORTS.length}
+            {airport.isEndless
+              ? t.endlessRush.toUpperCase()
+              : `${t.stageOf.toUpperCase()} ${airport.stage}/${AIRPORTS.length}`}
           </span>
         </div>
 
@@ -215,6 +222,17 @@ export function BriefingModal({
             </div>
           )}
 
+          {airport.isBoss && (
+            <div className="special-callout">
+              <span className="special-callout-badge" style={{ background: '#b45309' }}>
+                {t.bossShift.toUpperCase()}
+              </span>
+              <span className="special-callout-text">
+                <strong>+80🪙 · +60 {t.xpLabel}</strong> — Faster dispatch for a huge jackpot!
+              </span>
+            </div>
+          )}
+
           {introSpec && (
             <div className="special-callout">
               <span className="special-callout-badge" style={{ background: introSpec.color }}>
@@ -229,15 +247,27 @@ export function BriefingModal({
             </div>
           )}
 
+          {twistMeta && !introSpec && (
+            <div className="special-callout">
+              <span className="special-callout-badge" style={{ background: twistMeta.color }}>
+                {twistMeta.badge}
+              </span>
+              <span className="special-callout-text">
+                <strong>{twistMeta.title}</strong> — {twistMeta.text}
+              </span>
+            </div>
+          )}
+
           {/* Barcode & QR Stub */}
           <div className="bp-code-strip" dir="ltr">
             <div className="bp-barcode-wrap">
-              <BarcodeSVG seed={airport.stage} />
+              <BarcodeSVG seed={airport.isEndless ? 99 : airport.stage} />
               <span className="bp-code-caption">
-                {meta.flight} · {meta.gate} · {airport.totalBags} {t.bagsLabel.toUpperCase()}
+                {meta.flight} · {meta.gate} ·{' '}
+                {airport.isEndless ? '∞' : airport.totalBags} {t.bagsLabel.toUpperCase()}
               </span>
             </div>
-            <MiniQRSVG seed={airport.stage} />
+            <MiniQRSVG seed={airport.isEndless ? 99 : airport.stage} />
           </div>
 
           <button

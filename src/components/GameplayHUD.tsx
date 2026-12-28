@@ -1,4 +1,4 @@
-import { Flame, Pause, Plane, ShieldAlert, ShieldCheck, Zap } from 'lucide-react';
+import { Flame, Pause, Plane, ShieldAlert, ShieldCheck, Timer, Zap } from 'lucide-react';
 import type { TranslationPack } from '../game/i18n';
 import { MapLandmarkSVG } from '../game/mapLandmarks';
 import type { AirportStage, HudSnapshot } from '../game/types';
@@ -15,6 +15,7 @@ interface GameplayHUDProps {
   onPause: () => void;
   onBeltTap: (beltId: string) => void;
   onRejectContraband: () => void;
+  onActivateSlowMo: () => void;
 }
 
 export function GameplayHUD({
@@ -26,9 +27,28 @@ export function GameplayHUD({
   onPause,
   onBeltTap,
   onRejectContraband,
+  onActivateSlowMo,
 }: GameplayHUDProps) {
+  const vignetteClass = hud.slowMoActive
+    ? 'slowmo'
+    : hud.twistActive === 'golden_hour'
+      ? 'golden'
+      : hud.finalRushActive || hud.twistActive === 'turbo_surge'
+        ? 'rush'
+        : '';
+  const slowMoReady = !hud.slowMoActive && hud.slowMoCharge >= 1;
+  const slowMoPct = hud.slowMoActive
+    ? Math.round(hud.slowMoLeft * 100)
+    : Math.round(hud.slowMoCharge * 100);
+
   return (
     <div className={`ui-layer ${hud.feverActive ? 'fever-glow' : ''}`}>
+      {/* Screen-edge atmospheric feedback overlays */}
+      {vignetteClass && <div className={`hud-vignette ${vignetteClass}`} aria-hidden="true" />}
+      {hud.twistActive === 'foggy_terminal' && (
+        <div className="hud-fog-veil" aria-hidden="true" />
+      )}
+
       {/* Top Bar */}
       <div className="hud-topbar">
         <div className="hud-pill passes-pill">
@@ -38,6 +58,9 @@ export function GameplayHUD({
         <div className={`hud-pill score-pill ${hud.feverActive ? 'score-fever' : ''}`}>
           <div className="score-row">
             <span className="score-val">{hud.score}</span>
+            {hud.isEndless && (
+              <span className="chain-chip endless">∞ {hud.sortedCorrect}</span>
+            )}
             {hud.feverActive ? (
               <span className="chain-chip fever">
                 <Flame size={11} /> ×{hud.chain} 2×
@@ -70,14 +93,24 @@ export function GameplayHUD({
         </button>
       </div>
 
-      {/* Subtle Visual Airport Landmark Reminder Badge */}
+      {/* Subtle Visual Airport Landmark Reminder Badge (+ Twist indicator) */}
       {airport && isInteractive && (
-        <div className="hud-landmark-chip" aria-label={`Current airport: ${airport.city}, ${airport.country}`}>
-          <span className="hud-landmark-icon" aria-hidden="true">
-            <MapLandmarkSVG kind={airport.landmark} accent={airport.theme.towerTrim} size={22} />
-          </span>
-          <CountryFlag flag={airport.flag} size={14} title={airport.country} />
-          <span className="hud-landmark-city">{airport.city}</span>
+        <div className="hud-right-stack">
+          <div className="hud-landmark-chip" aria-label={`Current airport: ${airport.city}, ${airport.country}`}>
+            <span className="hud-landmark-icon" aria-hidden="true">
+              <MapLandmarkSVG kind={airport.landmark} accent={airport.theme.towerTrim} size={22} />
+            </span>
+            <CountryFlag flag={airport.flag} size={14} title={airport.country} />
+            <span className="hud-landmark-city">{airport.city}</span>
+          </div>
+          {hud.twistLabel && (
+            <div
+              className={`hud-twist-pill ${hud.twistActive !== 'none' ? 'active' : ''}`}
+              aria-label={`Terminal twist: ${hud.twistLabel}`}
+            >
+              {hud.twistLabel}
+            </div>
+          )}
         </div>
       )}
 
@@ -203,7 +236,7 @@ export function GameplayHUD({
         })}
       </div>
 
-      {/* Center Countdown / Fever / Final Rush Banner */}
+      {/* Center Countdown / Fever / Final Rush / Slow-Mo Banner */}
       {hud.bannerText && (
         <div className={`center-banner ${hud.bannerTone ? `tone-${hud.bannerTone}` : ''}`}>
           {hud.bannerText}
@@ -229,6 +262,29 @@ export function GameplayHUD({
         >
           <ShieldAlert size={18} />
           <span>Reject contraband (Space)</span>
+        </button>
+      )}
+
+      {/* Slow-Mo Power-Up Button (bottom-right, clear of side belts & check-in desk) */}
+      {isInteractive && (
+        <button
+          id="btn-slowmo"
+          type="button"
+          className={`slowmo-fab ui-interactive ${slowMoReady ? 'ready' : ''} ${
+            hud.slowMoActive ? 'active' : ''
+          }`}
+          style={{ ['--charge' as string]: `${slowMoPct}%` }}
+          disabled={!slowMoReady}
+          onClick={onActivateSlowMo}
+          aria-label={t.slowMo}
+        >
+          <span className="slowmo-ring" aria-hidden="true" />
+          <span className="slowmo-inner">
+            <Timer size={18} strokeWidth={2.5} />
+            <span className="slowmo-label">
+              {hud.slowMoActive ? `${slowMoPct}%` : slowMoReady ? t.slowMoReady : `${slowMoPct}%`}
+            </span>
+          </span>
         </button>
       )}
     </div>

@@ -6,6 +6,7 @@ import type {
   RegionInfo,
   ShapeKind,
   SpecialKind,
+  TerminalTwist,
 } from './types';
 
 interface PaletteSwatch {
@@ -918,13 +919,24 @@ export const AIRPORTS: AirportStage[] = SEEDS.map((s, idx) => {
   const t = idx / (SEEDS.length - 1); // 0..1
   const totalBags = Math.round(12 + t * 22); // 12 → 34 bags
   const beltSpeed = Number((1.95 + t * 1.45).toFixed(2)); // 1.95 → 3.40
-  const spawnInterval = Number((2.35 - t * 1.08).toFixed(2)); // 2.35s → 1.27s
+  const isBoss = stage % 6 === 0;
+  const baseInterval = 2.35 - t * 1.08; // 2.35s → 1.27s
+  const spawnInterval = Number((isBoss ? baseInterval * 0.94 : baseInterval).toFixed(2));
 
   const specialPool: SpecialKind[] = ['normal', 'airport_item'];
   if (stage >= 2) specialPool.push('vip');
   if (stage >= 3) specialPool.push('mystery');
   if (stage >= 5) specialPool.push('fragile');
   if (stage >= 6) specialPool.push('contraband');
+
+  let twist: TerminalTwist = 'none';
+  if (stage > 3) {
+    if (s.region === 'middle-east') twist = 'turbo_surge';
+    else if (s.region === 'africa') twist = 'convoy_pair';
+    else if (s.region === 'europe') twist = 'foggy_terminal';
+    else if (s.region === 'americas') twist = 'golden_hour';
+    else if (s.region === 'asia-pacific') twist = 'hyper_hub';
+  }
 
   const targetScore = Math.round(totalBags * (135 + t * 90));
   const targetChain = Math.min(10, 5 + Math.floor(stage / 7));
@@ -949,8 +961,74 @@ export const AIRPORTS: AirportStage[] = SEEDS.map((s, idx) => {
     belts: makeBelts(s.dests),
     specialPool,
     introduces: s.introduces ?? (stage === 1 ? 'airport_item' : undefined),
+    twist,
+    isBoss,
   };
 });
+
+export const TWIST_DESCRIPTIONS: Record<
+  Exclude<TerminalTwist, 'none'>,
+  { badge: string; title: string; text: string; color: string }
+> = {
+  turbo_surge: {
+    badge: 'SURGE',
+    title: 'Express Surge',
+    text: 'Periodic +22% speed bursts award +25 bonus points per bag!',
+    color: '#f59e0b',
+  },
+  convoy_pair: {
+    badge: 'CONVOY',
+    title: 'Convoy Pairs',
+    text: 'Bags arrive in brisk back-to-back pairs with short breathers!',
+    color: '#ea580c',
+  },
+  foggy_terminal: {
+    badge: 'MIST',
+    title: 'Terminal Mist',
+    text: 'Light fog drifts near the upper belt — stay sharp as bags emerge!',
+    color: '#64748b',
+  },
+  golden_hour: {
+    badge: '2× COINS',
+    title: 'Golden Hour',
+    text: 'Golden rush windows double every Airport Coin earned!',
+    color: '#eab308',
+  },
+  hyper_hub: {
+    badge: 'HYPER HUB',
+    title: 'Hyper Express',
+    text: 'High-tempo hub with extra Airport Items, VIPs & +15% score!',
+    color: '#6366f1',
+  },
+};
+
+export const ENDLESS_STAGE: AirportStage = {
+  stage: 0,
+  id: 'endless',
+  region: 'middle-east',
+  city: 'Global Hub',
+  country: 'World',
+  flag: '🌐',
+  airportName: 'Endless Express Terminal',
+  lat: 25,
+  lon: 55,
+  totalBags: 9999,
+  beltSpeed: 2.05,
+  spawnInterval: 2.0,
+  targetScore: 2500,
+  targetChain: 8,
+  landmark: 'burj',
+  theme: SEEDS[0].theme,
+  belts: makeBelts([
+    { id: 'paris', city: 'Paris', flag: '🇫🇷' },
+    { id: 'tokyo', city: 'Tokyo', flag: '🇯🇵' },
+    { id: 'newyork', city: 'New York', flag: '🇺🇸' },
+    { id: 'dubai', city: 'Dubai', flag: '🇦🇪' },
+  ]),
+  specialPool: ['normal', 'airport_item', 'vip', 'fragile', 'mystery', 'contraband'],
+  twist: 'golden_hour',
+  isEndless: true,
+};
 
 export const SPECIAL_DESCRIPTIONS: Record<
   'vip' | 'mystery' | 'fragile' | 'contraband' | 'airport_item',

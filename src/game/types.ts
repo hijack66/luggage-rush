@@ -96,8 +96,44 @@ export type LandmarkKind =
   | 'opera'
   | 'skytower';
 
+export type TerminalTwist =
+  | 'none'
+  | 'turbo_surge'
+  | 'convoy_pair'
+  | 'foggy_terminal'
+  | 'golden_hour'
+  | 'hyper_hub';
+
+export type MissionKind =
+  | 'sort_bags'
+  | 'pass_airport_items'
+  | 'reach_chain'
+  | 'sort_vip'
+  | 'trigger_fever'
+  | 'use_slowmo'
+  | 'perfect_clear';
+
+export interface MissionSlot {
+  id: string;
+  kind: MissionKind;
+  target: number;
+  progress: number;
+  reward: number;
+  claimed: boolean;
+}
+
+export interface RunTelemetry {
+  sortedBags: number;
+  airportItemsPassed: number;
+  vipSorted: number;
+  maxChain: number;
+  feverTriggered: boolean;
+  slowMoUsed: number;
+  wonPerfect: boolean;
+}
+
 export interface AirportStage {
-  stage: number; // 1..30
+  stage: number; // 1..30 (0 = endless)
   id: string;
   region: RegionId;
   city: string;
@@ -116,6 +152,9 @@ export interface AirportStage {
   belts: DestinationBelt[];
   specialPool: SpecialKind[];
   introduces?: Exclude<SpecialKind, 'normal'>;
+  twist: TerminalTwist;
+  isBoss?: boolean;
+  isEndless?: boolean;
 }
 
 export interface Settings {
@@ -136,6 +175,10 @@ export interface SaveData {
   language: 'en' | 'tr' | 'fa' | 'ar' | 'es' | 'fr';
   unlockedStage: number; // 1..30
   coins: number;
+  xp: number;
+  endlessBestScore: number;
+  missions: MissionSlot[];
+  missionSeed: number;
   unlockedSkins: string[];
   equippedSkin: string;
   stages: Record<string, StageRecord>;
@@ -214,10 +257,17 @@ export interface HudSnapshot {
   progress: number;
   feverActive: boolean;
   finalRushActive: boolean;
+  slowMoCharge: number; // 0..1
+  slowMoActive: boolean;
+  slowMoLeft: number; // 0..1
+  twistActive: TerminalTwist;
+  twistLabel: string | null;
+  isEndless: boolean;
+  isBoss: boolean;
   coinsEarnedSoFar: number;
   hasContrabandOnBelt: boolean;
   bannerText: string | null;
-  bannerTone?: 'normal' | 'fever' | 'rush';
+  bannerTone?: 'normal' | 'fever' | 'rush' | 'slowmo' | 'golden' | 'boss';
   tags: ProjectedBagTag[];
   beltSigns: ProjectedBeltSign[];
   popups: FloatingPopup[];
@@ -244,4 +294,9 @@ export interface StageResult {
   coinsEarned: number;
   newRecord: boolean;
   newUnlock: boolean;
+  isEndless?: boolean;
+  isBoss?: boolean;
+  xpEarned: number;
+  rankedUpTo?: string;
+  telemetry: RunTelemetry;
 }

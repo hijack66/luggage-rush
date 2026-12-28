@@ -107,6 +107,20 @@ export interface TranslationPack {
   paGameplay: string[];
   paDelayed: string; // {flight}
   regions: Record<string, string>;
+  missions: string;
+  dispatcherRank: string;
+  passportStamps: string;
+  claim: string;
+  claimed: string;
+  slowMo: string;
+  slowMoReady: string;
+  endlessRush: string;
+  endlessBest: string;
+  clearStage1Endless: string;
+  bossShift: string;
+  rankedUp: string;
+  endlessComplete: string;
+  xpLabel: string;
 }
 
 const EN: TranslationPack = {
@@ -209,6 +223,20 @@ const EN: TranslationPack = {
     americas: 'Americas',
     'asia-pacific': 'Asia-Pac',
   },
+  missions: 'Missions',
+  dispatcherRank: 'Dispatcher Rank',
+  passportStamps: 'Passport Stamps',
+  claim: 'Claim',
+  claimed: 'Claimed',
+  slowMo: 'Slow-Mo',
+  slowMoReady: 'READY',
+  endlessRush: 'Endless Rush',
+  endlessBest: 'Best',
+  clearStage1Endless: 'Clear Stage 1 for Endless',
+  bossShift: 'Boss Shift',
+  rankedUp: 'Rank Up!',
+  endlessComplete: 'Endless Rush Complete!',
+  xpLabel: 'XP',
 };
 
 const TR: TranslationPack = {
@@ -306,6 +334,20 @@ const TR: TranslationPack = {
     americas: 'Amerika',
     'asia-pacific': 'Asya-Pas',
   },
+  missions: 'Görevler',
+  dispatcherRank: 'Sevk Rütbesi',
+  passportStamps: 'Pasaport Damgaları',
+  claim: 'Al',
+  claimed: 'Alındı',
+  slowMo: 'Yavaş Çekim',
+  slowMoReady: 'HAZIR',
+  endlessRush: 'Sonsuz Mod',
+  endlessBest: 'En İyi',
+  clearStage1Endless: '1. Bölümü Bitir',
+  bossShift: 'Boss Vardiya',
+  rankedUp: 'Rütbe Atladın!',
+  endlessComplete: 'Sonsuz Mod Bitti!',
+  xpLabel: 'XP',
 };
 
 const FA: TranslationPack = {
@@ -403,6 +445,20 @@ const FA: TranslationPack = {
     americas: 'آمریکا',
     'asia-pacific': 'آسیا',
   },
+  missions: 'مأموریت‌ها',
+  dispatcherRank: 'رتبه مدیریت',
+  passportStamps: 'مهرهای گذرنامه',
+  claim: 'دریافت',
+  claimed: 'دریافت شد',
+  slowMo: 'آهسته',
+  slowMoReady: 'آماده',
+  endlessRush: 'حالت بی‌نهایت',
+  endlessBest: 'رکورد',
+  clearStage1Endless: 'مرحله ۱ را تمام کنید',
+  bossShift: 'شیفت ویژه',
+  rankedUp: 'ارتقای رتبه!',
+  endlessComplete: 'پایان حالت بی‌نهایت!',
+  xpLabel: 'XP',
 };
 
 const AR: TranslationPack = {
@@ -464,6 +520,20 @@ const AR: TranslationPack = {
     americas: 'الأمريكتان',
     'asia-pacific': 'آسيا',
   },
+  missions: 'المهام',
+  dispatcherRank: 'رتبة المنسق',
+  passportStamps: 'أختام الجواز',
+  claim: 'استلام',
+  claimed: 'تم',
+  slowMo: 'بطء الوقت',
+  slowMoReady: 'جاهز',
+  endlessRush: 'الوضع اللانهائي',
+  endlessBest: 'الأفضل',
+  clearStage1Endless: 'أكمل المرحلة 1',
+  bossShift: 'مناوبة الزعيم',
+  rankedUp: 'ترقية!',
+  endlessComplete: 'انتهى الوضع اللانهائي!',
+  xpLabel: 'XP',
 };
 
 const ES: TranslationPack = {
@@ -502,6 +572,20 @@ const ES: TranslationPack = {
   cancelled: 'RETRASADO',
   paGameplay: ['Atención: dirija todo el equipaje a la puerta de embarque correcta.'],
   paDelayed: 'Atención pasajeros. El vuelo {flight} ha sido retrasado.',
+  missions: 'Misiones',
+  dispatcherRank: 'Rango',
+  passportStamps: 'Sellos de Pasaporte',
+  claim: 'Reclamar',
+  claimed: 'Reclamado',
+  slowMo: 'Cámara lenta',
+  slowMoReady: 'LISTO',
+  endlessRush: 'Sin fin',
+  endlessBest: 'Mejor',
+  clearStage1Endless: 'Supera el Nivel 1',
+  bossShift: 'Turno Jefe',
+  rankedUp: '¡Subiste de rango!',
+  endlessComplete: '¡Modo Sin Fin terminado!',
+  xpLabel: 'XP',
 };
 
 const FR: TranslationPack = {
@@ -540,6 +624,20 @@ const FR: TranslationPack = {
   cancelled: 'RETARDÉ',
   paGameplay: ['Attention, veuillez orienter tous les bagages vers la bonne porte d’embarquement.'],
   paDelayed: 'Attention passagers. Le vol {flight} est retardé.',
+  missions: 'Missions',
+  dispatcherRank: 'Rang',
+  passportStamps: 'Tampons Passeport',
+  claim: 'Récupérer',
+  claimed: 'Reçu',
+  slowMo: 'Ralenti',
+  slowMoReady: 'PRÊT',
+  endlessRush: 'Mode Infini',
+  endlessBest: 'Record',
+  clearStage1Endless: 'Finissez le Niveau 1',
+  bossShift: 'Boss',
+  rankedUp: 'Nouveau rang !',
+  endlessComplete: 'Mode Infini terminé !',
+  xpLabel: 'XP',
 };
 
 const PACKS: Record<LanguageCode, TranslationPack> = {

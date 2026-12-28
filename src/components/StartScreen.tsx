@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Pencil, Play, SlidersHorizontal, User } from 'lucide-react';
+import { audio } from '../game/audio';
 import type { TranslationPack } from '../game/i18n';
 
 interface StartScreenProps {
@@ -10,6 +11,8 @@ interface StartScreenProps {
   onOpenSettings: () => void;
   onStart: () => void;
 }
+
+const SPARK_CLASSES = ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7'];
 
 export function StartScreen({
   playerName,
@@ -28,6 +31,16 @@ export function StartScreen({
       setEditing(true);
     }
   }, [playerName]);
+
+  // Synchronized soft landing thuds for the one-shot suitcase drop-and-bounce entrance
+  useEffect(() => {
+    const t1 = window.setTimeout(() => audio.playLuggageBounce(0.7), 490);
+    const t2 = window.setTimeout(() => audio.playLuggageBounce(0.35), 820);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, []);
 
   const commitName = () => {
     const clean = draft.trim().slice(0, 22);
@@ -63,14 +76,27 @@ export function StartScreen({
         </button>
       </div>
 
-      {/* Center STATIC hero logo + Passenger Name + Start CTA */}
+      {/* Suitcase drops onto text, bounces twice, sparkles pop, then settles 100% static */}
       <div className="start-center">
-        <img
-          src="./logo.png"
-          alt="Luggage Rush"
-          className="start-logo"
-          draggable={false}
-        />
+        <div className="start-logo-stack" role="img" aria-label="Luggage Rush">
+          <img
+            src="./logo-suitcase.png"
+            alt=""
+            className="start-logo-suitcase"
+            draggable={false}
+          />
+          <div className="start-logo-sparks" aria-hidden="true">
+            {SPARK_CLASSES.map((s) => (
+              <span key={s} className={`start-spark ${s}`} />
+            ))}
+          </div>
+          <img
+            src="./logo-text.png"
+            alt=""
+            className="start-logo-text"
+            draggable={false}
+          />
+        </div>
 
         <p className="start-tagline" dir={isRtl ? 'rtl' : 'ltr'}>
           {t.tagline}

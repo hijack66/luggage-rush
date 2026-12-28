@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BriefingModal } from './components/BriefingModal';
 import { GameplayHUD } from './components/GameplayHUD';
 import { GlobeScreen } from './components/GlobeScreen';
+import { MissionsModal } from './components/MissionsModal';
 import { PauseModal } from './components/PauseModal';
 import { ResultModal } from './components/ResultModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -10,12 +11,18 @@ import { StartScreen } from './components/StartScreen';
 import { StudioIntro } from './components/StudioIntro';
 import { TornPassGameOver } from './components/TornPassGameOver';
 import { TrolleyTransition } from './components/TrolleyTransition';
-import { AIRPORTS } from './game/airports';
+import { AIRPORTS, ENDLESS_STAGE } from './game/airports';
 import { audio } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { getLanguageMeta, getTranslations, type LanguageCode } from './game/i18n';
 import { getSkinById } from './game/skins';
-import { createInitialSave, loadSave, persistSave, recordStageResult } from './game/storage';
+import {
+  claimMissionReward,
+  createInitialSave,
+  loadSave,
+  persistSave,
+  recordStageResult,
+} from './game/storage';
 import type {
   GameplayPhase,
   GameScreen,
@@ -37,6 +44,13 @@ const EMPTY_HUD: HudSnapshot = {
   progress: 0,
   feverActive: false,
   finalRushActive: false,
+  slowMoCharge: 0,
+  slowMoActive: false,
+  slowMoLeft: 0,
+  twistActive: 'none',
+  twistLabel: null,
+  isEndless: false,
+  isBoss: false,
   coinsEarnedSoFar: 0,
   hasContrabandOnBelt: false,
   bannerText: null,
@@ -62,12 +76,14 @@ export function App() {
   const [phase, setPhase] = useState<GameplayPhase>('briefing');
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [selectedStage, setSelectedStage] = useState<number>(() => loadSave().unlockedStage);
+  const [activeEndless, setActiveEndless] = useState(false);
   const [hud, setHud] = useState<HudSnapshot>(EMPTY_HUD);
   const [result, setResult] = useState<StageResult | null>(null);
   const [pendingLoseResult, setPendingLoseResult] = useState<StageResult | null>(null);
   const [tearingGameOver, setTearingGameOver] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   const [transitionActive, setTransitionActive] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState<string>('');
 
@@ -75,13 +91,20 @@ export function App() {
   const gameSceneRef = useRef<GameScene | null>(null);
   const selectedStageRef = useRef(selectedStage);
   selectedStageRef.current = selectedStage;
+  const activeEndlessRef = useRef(activeEndless);
+  activeEndlessRef.current = activeEndless;
   const saveRef = useRef(save);
   saveRef.current = save;
 
   const airport = AIRPORTS[Math.max(0, selectedStage - 1)];
+  const activeAirport = activeEndless ? ENDLESS_STAGE : airport;
   const t = useMemo(() => getTranslations(save.language), [save.language]);
   const langMeta = useMemo(() => getLanguageMeta(save.language), [save.language]);
   const isRtl = langMeta.dir === 'rtl';
+  const hasClaimableMission = useMemo(
+    () => save.missions.some((m) => !m.claimed && m.progress >= m.target),
+    [save.missions],
+  );
 
   useEffect(() => {
     audio.configure(save.settings.sfxEnabled, save.settings.musicEnabled);
@@ -105,22 +128,25 @@ export function App() {
   // Mount Three.js conveyor engine ONLY during gameplay
   useEffect(() => {
     if (screen !== 'playing' || !canvasMountRef.current) return;
-    const ap = AIRPORTS[Math.max(0, selectedStageRef.current - 1)];
+    const ap = activeEndlessRef.current
+      ? ENDLESS_STAGE
+      : AIRPORTS[Math.max(0, selectedStageRef.current - 1)];
     const gs = new GameScene(canvasMountRef.current, {
       onHudUpdate: (snap) => setHud(snap),
       onStageComplete: (res) => {
+        const isEnd = activeEndlessRef.current;
         const curStageNum = selectedStageRef.current;
-        const curAp = AIRPORTS[Math.max(0, curStageNum - 1)];
-        let unlockedNow = false;
-        let isRecord = false;
-        setSave((prev) => {
-          const updated = recordStageResult(prev, curAp.id, curStageNum, res);
-          unlockedNow = updated.newUnlock;
-          isRecord = updated.newRecord;
-          return updated.save;
-        });
+        const curAp = isEnd ? ENDLESS_STAGE : AIRPORTS[Math.max(0, curStageNum - 1)];
+        const updated = recordStageResult(saveRef.current, curAp.id, curStageNum, res);
+        saveRef.current = updated.save;
+        setSave(updated.save);
         audio.setBeltRunning(false);
-        const fullResult: StageResult = { ...res, newUnlock: unlockedNow, newRecord: isRecord };
+        const fullResult: StageResult = {
+          ...res,
+          newUnlock: updated.newUnlock,
+          newRecord: updated.newRecord,
+          rankedUpTo: updated.rankedUpTo,
+        };
 
         if (!res.won) {
           // Strict order: (1) Personalized boarding pass rips along perforation with delayed PA,
@@ -163,7 +189,7 @@ export function App() {
       screen === 'intro'
         ? '#000000'
         : screen === 'playing'
-          ? airport.theme.bgTop
+          ? activeAirport.theme.bgTop
           : screen === 'start'
             ? '#24cfa6'
             : '#71c8ee';
@@ -171,7 +197,7 @@ export function App() {
     if (meta) meta.setAttribute('content', screen === 'start' ? '#4cc4ff' : color);
     document.documentElement.style.backgroundColor = color;
     document.body.style.backgroundColor = color;
-  }, [screen, airport.theme.bgTop]);
+  }, [screen, activeAirport.theme.bgTop]);
 
   const handleIntroDone = useCallback(() => {
     setScreen('start');
@@ -201,6 +227,8 @@ export function App() {
       requestAutoFullscreen();
       const clamped = Math.max(1, Math.min(AIRPORTS.length, stageNum));
       const ap = AIRPORTS[clamped - 1];
+      setActiveEndless(false);
+      activeEndlessRef.current = false;
       setSelectedStage(clamped);
       selectedStageRef.current = clamped;
       setResult(null);
@@ -216,10 +244,31 @@ export function App() {
     [runWithCascade],
   );
 
+  const enterEndless = useCallback(() => {
+    if (saveRef.current.unlockedStage < 2) return;
+    requestAutoFullscreen();
+    setActiveEndless(true);
+    activeEndlessRef.current = true;
+    setResult(null);
+    setPendingLoseResult(null);
+    setTearingGameOver(false);
+    setPhase('briefing');
+    audio.setBeltRunning(false);
+    runWithCascade(
+      `${getTranslations(saveRef.current.language).preparingTerminal} · ${getTranslations(saveRef.current.language).endlessRush}`,
+      () => {
+        setScreen('playing');
+        gameSceneRef.current?.configureStage(ENDLESS_STAGE, 'gameplay');
+      },
+    );
+  }, [runWithCascade]);
+
   const openGlobe = useCallback(() => {
     audio.setBeltRunning(false);
     setTearingGameOver(false);
     setPendingLoseResult(null);
+    setActiveEndless(false);
+    activeEndlessRef.current = false;
     runWithCascade(getTranslations(saveRef.current.language).returningMap, () => {
       setScreen('globe');
       setPhase('briefing');
@@ -269,6 +318,16 @@ export function App() {
     });
   };
 
+  const handleClaimMission = (missionId: string) => {
+    audio.unlock();
+    const next = claimMissionReward(saveRef.current, missionId);
+    if (next !== saveRef.current) {
+      audio.playMissionClaim();
+      saveRef.current = next;
+      setSave(next);
+    }
+  };
+
   const handleBuyOrEquipSkin = (skinId: string) => {
     audio.unlock();
     const skin = getSkinById(skinId);
@@ -299,8 +358,11 @@ export function App() {
     fresh.playerName = save.playerName;
     fresh.language = save.language;
     persistSave(fresh);
+    saveRef.current = fresh;
     setSave(fresh);
     setSelectedStage(1);
+    setActiveEndless(false);
+    activeEndlessRef.current = false;
   };
 
   return (
@@ -337,6 +399,8 @@ export function App() {
           selectedStage={selectedStage}
           unlockedStage={save.unlockedStage}
           coins={save.coins}
+          endlessBestScore={save.endlessBestScore}
+          hasClaimableMission={hasClaimableMission}
           equippedSkin={save.equippedSkin}
           stageRecords={save.stages}
           t={t}
@@ -344,6 +408,12 @@ export function App() {
           onSelectStage={setSelectedStage}
           onOpenAirport={enterAirport}
           onQuickStart={() => enterAirport(save.unlockedStage)}
+          onStartEndless={enterEndless}
+          onOpenMissions={() => {
+            audio.unlock();
+            audio.playClick();
+            setMissionsOpen(true);
+          }}
           onOpenShop={() => {
             audio.unlock();
             audio.playClick();
@@ -363,7 +433,7 @@ export function App() {
 
           <GameplayHUD
             hud={hud}
-            airport={airport}
+            airport={activeAirport}
             t={t}
             colorblindShapes={save.settings.colorblindShapes}
             isInteractive={phase === 'active' && !tearingGameOver}
@@ -376,11 +446,15 @@ export function App() {
               audio.unlock();
               gameSceneRef.current?.rejectActiveContraband();
             }}
+            onActivateSlowMo={() => {
+              audio.unlock();
+              gameSceneRef.current?.activateSlowMo();
+            }}
           />
 
           {phase === 'briefing' && (
             <BriefingModal
-              airport={airport}
+              airport={activeAirport}
               playerName={save.playerName}
               t={t}
               isRtl={isRtl}
@@ -392,7 +466,7 @@ export function App() {
 
           {phase === 'paused' && !settingsOpen && (
             <PauseModal
-              airport={airport}
+              airport={activeAirport}
               t={t}
               isRtl={isRtl}
               onResume={handleResume}
@@ -408,7 +482,7 @@ export function App() {
 
           {tearingGameOver && (
             <TornPassGameOver
-              airport={airport}
+              airport={activeAirport}
               playerName={save.playerName}
               t={t}
               isRtl={isRtl}
@@ -418,17 +492,32 @@ export function App() {
 
           {(phase === 'won' || phase === 'lost') && result && !tearingGameOver && (
             <ResultModal
-              airport={airport}
+              airport={activeAirport}
               result={result}
               t={t}
               isRtl={isRtl}
               onRetry={handleRestart}
-              onNext={() => enterAirport(airport.stage + 1)}
+              onNext={() => enterAirport(activeAirport.stage + 1)}
               onHome={openGlobe}
               onMap={openGlobe}
             />
           )}
         </>
+      )}
+
+      {missionsOpen && (
+        <MissionsModal
+          xp={save.xp}
+          missions={save.missions}
+          stageRecords={save.stages}
+          t={t}
+          isRtl={isRtl}
+          onClaimMission={handleClaimMission}
+          onClose={() => {
+            audio.playClick();
+            setMissionsOpen(false);
+          }}
+        />
       )}
 
       {shopOpen && (

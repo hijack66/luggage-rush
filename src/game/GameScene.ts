@@ -654,25 +654,25 @@ export class GameScene {
     const flankLeft = ['prop_3', 'prop_6', 'prop_10', 'prop_9', 'prop_16'];
     const flankRight = ['prop_8', 'prop_14', 'prop_10', 'prop_5', 'prop_7'];
 
-    // Always visible on portrait mobile beside emitter & drop chute:
-    place(securityTopLeft[s % securityTopLeft.length], -3.05, -4.05, 2.05);
-    place(rampBottomLeft[s % rampBottomLeft.length], -3.0, 5.75, 2.2);
-    place(terminalBottomRight[s % terminalBottomRight.length], 3.05, 5.75, 2.15);
+    // Carefully framed inside the 420x860 mobile frustum beside emitter, conveyor & chute:
+    place(securityTopLeft[s % securityTopLeft.length], -2.8, -4.05, 1.72);
+    place(rampBottomLeft[s % rampBottomLeft.length], -2.1, 5.2, 1.32);
+    place(terminalBottomRight[s % terminalBottomRight.length], 2.1, 5.2, 1.28);
 
     // Extra side apron props when belt layout leaves open flanks (no overlap!)
     if (maxRow === 0) {
       // 2-belt stages (row Z = 1.1) have generous open space top & bottom flanks!
-      place(flankLeft[s % flankLeft.length], -3.15, -1.75, 1.85);
-      place(flankRight[s % flankRight.length], 3.15, -1.75, 1.9);
-      place('prop_10', -2.85, 3.55, 1.45);
-      place(terminalBottomRight[(s + 2) % terminalBottomRight.length], 3.1, 3.65, 1.75);
+      place(flankLeft[s % flankLeft.length], -2.6, -1.75, 1.52);
+      place(flankRight[s % flankRight.length], 2.6, -1.75, 1.56);
+      place('prop_10', -2.18, 3.35, 1.18);
+      place(terminalBottomRight[(s + 2) % terminalBottomRight.length], 2.22, 3.45, 1.24);
     } else if (maxRow === 1) {
       // 4-belt stages (row Zs = [0.1, 3.05]) have clean space above row 0
-      place(flankLeft[(s + 1) % flankLeft.length], -3.25, -2.05, 1.65);
-      place(flankRight[(s + 2) % flankRight.length], 3.25, -2.05, 1.65);
+      place(flankLeft[(s + 1) % flankLeft.length], -2.68, -2.05, 1.48);
+      place(flankRight[(s + 2) % flankRight.length], 2.68, -2.05, 1.48);
     } else {
       // 6-belt stages (row Zs = [-0.95, 1.55, 4.05]): keep small accent clear of landmark & belts
-      place('prop_10', -4.55, -3.5, 1.4);
+      place('prop_10', -3.35, -3.55, 1.15);
     }
   }
 

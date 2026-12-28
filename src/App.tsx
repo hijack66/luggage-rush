@@ -160,9 +160,15 @@ export function App() {
 
   useEffect(() => {
     const color =
-      screen === 'intro' ? '#000000' : screen === 'playing' ? airport.theme.bgTop : '#4cc4ff';
+      screen === 'intro'
+        ? '#000000'
+        : screen === 'playing'
+          ? airport.theme.bgTop
+          : screen === 'start'
+            ? '#24cfa6'
+            : '#71c8ee';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', color);
+    if (meta) meta.setAttribute('content', screen === 'start' ? '#4cc4ff' : color);
     document.documentElement.style.backgroundColor = color;
     document.body.style.backgroundColor = color;
   }, [screen, airport.theme.bgTop]);

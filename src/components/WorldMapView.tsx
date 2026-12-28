@@ -554,12 +554,18 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
                   <span className="map-landmark-holder">
                     <MapLandmarkSVG kind={ap.landmark} accent={ap.theme.towerTrim} size={lmSize} />
                   </span>
+                  {!showLabel && (
+                    <span className="map-ring-flag">
+                      <CountryFlag flag={ap.flag} size={13} title={ap.country} />
+                    </span>
+                  )}
                 </span>
 
                 {showLabel && (
                   <span className={`map-city-pill ${isSelected ? 'selected' : ''}`}>
-                    {isLocked ? <Lock size={9} /> : <CountryFlag flag={ap.flag} size={14} title={ap.country} />}
+                    <CountryFlag flag={ap.flag} size={14} title={ap.country} />
                     <span>{ap.city}</span>
+                    {isLocked && <Lock size={9} className="map-mini-lock" aria-hidden="true" />}
                     {hasStars && <span className="map-mini-star">★</span>}
                   </span>
                 )}

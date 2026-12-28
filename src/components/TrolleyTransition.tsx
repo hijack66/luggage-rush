@@ -1,84 +1,233 @@
+import { useEffect, useRef } from 'react';
+import { audio } from '../game/audio';
+import { resolveSpriteUrl } from '../game/assets/themes';
+
 interface TrolleyTransitionProps {
   active: boolean;
   label?: string;
 }
 
-function TrolleySVG({ flip = false, seed = 0 }: { flip?: boolean; seed?: number }) {
-  const colors = [
-    ['#3b7cff', '#ff7f1f', '#8b46f5'],
-    ['#ff4287', '#ffcf2e', '#16c99b'],
-    ['#8b46f5', '#3b7cff', '#ff6d1f'],
-  ][seed % 3];
+// Curated vibrant mix of existing crisp luggage sprites for falling-pile transitions
+const CASCADE_SPRITE_IDS = [
+  's1_0', 's1_1', 's1_3', 's1_5', 's1_8', 's1_12', 's1_15', 's1_21',
+  's2_1', 's2_4', 's2_9', 's2_15', 's2_20', 's2_33', 's2_48a', 's2_48b',
+  's2_49', 's3_0', 's3_4', 's3_8', 's3_16', 's3_22',
+];
 
-  return (
-    <svg
-      width="170"
-      height="112"
-      viewBox="0 0 170 112"
-      style={{ transform: flip ? 'scaleX(-1)' : undefined, flexShrink: 0 }}
-      aria-hidden="true"
-    >
-      {/* Suitcases, backpack, gift & cute peeking pet box stacked on trolley! */}
-      {/* Tall purple/primary suitcase */}
-      <rect x="26" y="34" width="46" height="54" rx="10" fill={colors[0]} stroke="#2a1f4d" strokeWidth="4.5" />
-      <line x1="40" y1="44" x2="40" y2="78" stroke="rgba(255,255,255,0.45)" strokeWidth="4" strokeLinecap="round" />
-      <line x1="58" y1="44" x2="58" y2="78" stroke="rgba(0,0,0,0.18)" strokeWidth="4" strokeLinecap="round" />
-      <rect x="40" y="22" width="18" height="14" rx="4" fill="none" stroke="#2a1f4d" strokeWidth="4.5" />
+const imageCache = new Map<string, HTMLImageElement>();
 
-      {/* Bright second suitcase stacked */}
-      <rect x="70" y="48" width="44" height="40" rx="9" fill={colors[1]} stroke="#2a1f4d" strokeWidth="4.5" />
-      <line x1="80" y1="62" x2="104" y2="62" stroke="rgba(255,255,255,0.5)" strokeWidth="4" strokeLinecap="round" />
-      <line x1="80" y1="73" x2="104" y2="73" stroke="rgba(0,0,0,0.16)" strokeWidth="4" strokeLinecap="round" />
-
-      {/* Cute peeking cat/pet box on top! */}
-      <rect x="74" y="18" width="36" height="32" rx="8" fill={colors[2]} stroke="#2a1f4d" strokeWidth="4.2" />
-      <circle cx="92" cy="18" r="10" fill="#fffdf8" stroke="#2a1f4d" strokeWidth="3.5" />
-      <polygon points="82,12 85,4 90,11" fill="#fffdf8" stroke="#2a1f4d" strokeWidth="2.8" strokeLinejoin="round" />
-      <polygon points="102,12 99,4 94,11" fill="#fffdf8" stroke="#2a1f4d" strokeWidth="2.8" strokeLinejoin="round" />
-      <circle cx="88.5" cy="17.5" r="1.8" fill="#2a1f4d" />
-      <circle cx="95.5" cy="17.5" r="1.8" fill="#2a1f4d" />
-      <rect x="82" y="28" width="20" height="12" rx="3" fill="#2a1f4d" />
-      <line x1="87" y1="28" x2="87" y2="40" stroke="#fffdf8" strokeWidth="2" />
-      <line x1="92" y1="28" x2="92" y2="40" stroke="#fffdf8" strokeWidth="2" />
-      <line x1="97" y1="28" x2="97" y2="40" stroke="#fffdf8" strokeWidth="2" />
-
-      {/* Golf bag / backpack leaning on right */}
-      <rect x="112" y="38" width="26" height="50" rx="10" fill="#ffcf2e" stroke="#2a1f4d" strokeWidth="4.5" />
-      <rect x="118" y="54" width="16" height="22" rx="5" fill="#ef2c56" stroke="#2a1f4d" strokeWidth="3.2" />
-
-      {/* Chrome trolley frame, push bar, bumper & wheels */}
-      <path d="M18 30 H24 V86 H148" fill="none" stroke="#2a1f4d" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M14 28 H26" stroke="#ffcf2e" strokeWidth="6" strokeLinecap="round" />
-      <rect x="18" y="82" width="132" height="11" rx="5.5" fill="#e2e8f0" stroke="#2a1f4d" strokeWidth="4" />
-      <circle cx="42" cy="99" r="10" fill="#2a1f4d" />
-      <circle cx="42" cy="99" r="4" fill="#ffcf2e" />
-      <circle cx="128" cy="99" r="10" fill="#2a1f4d" />
-      <circle cx="128" cy="99" r="4" fill="#ffcf2e" />
-    </svg>
-  );
+function preloadCascadeSprites(): void {
+  if (typeof window === 'undefined') return;
+  CASCADE_SPRITE_IDS.forEach((id) => {
+    if (imageCache.has(id)) return;
+    const img = new Image();
+    img.src = resolveSpriteUrl(id);
+    imageCache.set(id, img);
+  });
 }
 
+interface FallingBag {
+  img: HTMLImageElement;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  size: number;
+  angle: number;
+  vAngle: number;
+  bounced: number;
+  settled: boolean;
+  delay: number;
+}
+
+// Replaces old horizontal trolley rows with a playful physics cascade where
+// colorful suitcases fall, bounce, collide, pile up to cover the screen, then drop away!
 export function TrolleyTransition({ active, label }: TrolleyTransitionProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    preloadCascadeSprites();
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    preloadCascadeSprites();
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Spawn enough overlapping suitcases arranged in staggered rows so the pile covers 100% of screen
+    const cols = Math.max(4, Math.ceil(w / 92));
+    const bagSize = Math.max(108, Math.min(165, (w / cols) * 1.38));
+    const rows = Math.ceil(h / (bagSize * 0.62)) + 2;
+    const bags: FallingBag[] = [];
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col <= cols; col++) {
+        const spriteId = CASCADE_SPRITE_IDS[(row * 5 + col * 3 + Math.floor(Math.random() * 4)) % CASCADE_SPRITE_IDS.length];
+        const img = imageCache.get(spriteId);
+        if (!img) continue;
+        const baseX = (col / cols) * w + (row % 2 === 0 ? 0 : bagSize * 0.18) + (Math.random() - 0.5) * 32;
+        const spawnY = -bagSize * (0.8 + row * 0.48) - Math.random() * 65;
+        bags.push({
+          img,
+          x: Math.max(-bagSize * 0.18, Math.min(w + bagSize * 0.18, baseX)),
+          y: spawnY,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 180 + Math.random() * 140,
+          r: bagSize * 0.36,
+          size: bagSize * (0.94 + Math.random() * 0.18),
+          angle: (Math.random() - 0.5) * 0.75,
+          vAngle: (Math.random() - 0.5) * 3.8,
+          bounced: 0,
+          settled: false,
+          delay: row * 0.042 + Math.random() * 0.035,
+        });
+      }
+    }
+
+    let raf = 0;
+    const start = performance.now();
+    let last = start;
+    const DROP_START = 0.78; // pile stays full over switch, then cascades off bottom!
+    const GRAVITY = 2800;
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      const elapsed = (now - start) / 1000;
+      const floorOpen = elapsed >= DROP_START;
+
+      // Subtle solid backdrop fading in as bags fill the viewport so zero gaps peek through
+      const bgAlpha = !floorOpen
+        ? Math.min(0.96, Math.max(0, (elapsed - 0.12) / 0.34))
+        : Math.max(0, 0.96 * (1 - (elapsed - DROP_START) / 0.38));
+
+      ctx.clearRect(0, 0, w, h);
+      if (bgAlpha > 0.01) {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, `rgba(76, 196, 255, ${bgAlpha})`);
+        grad.addColorStop(1, `rgba(36, 207, 166, ${bgAlpha})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Physics step
+      for (let i = 0; i < bags.length; i++) {
+        const b = bags[i];
+        if (elapsed < b.delay) continue;
+
+        b.vy += GRAVITY * dt * (floorOpen ? 1.25 : 1.0);
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.angle += b.vAngle * dt;
+
+        // Soft horizontal walls keep the pile packed neatly on screen
+        if (b.x < b.r * 0.25) {
+          b.x = b.r * 0.25;
+          b.vx = Math.abs(b.vx) * 0.45;
+        } else if (b.x > w - b.r * 0.25) {
+          b.x = w - b.r * 0.25;
+          b.vx = -Math.abs(b.vx) * 0.45;
+        }
+
+        // Floor bounce before exit phase
+        if (!floorOpen && b.y + b.r * 0.72 > h) {
+          b.y = h - b.r * 0.72;
+          if (Math.abs(b.vy) > 160 && b.bounced < 2) {
+            audio.playLuggageBounce(Math.min(1, Math.abs(b.vy) / 950));
+            b.vy = -b.vy * 0.38;
+            b.vx *= 0.72;
+            b.vAngle *= 0.55;
+            b.bounced++;
+          } else {
+            b.vy = 0;
+            b.vx *= 0.7;
+            b.vAngle *= 0.5;
+            b.settled = true;
+          }
+        }
+      }
+
+      // Simple playful pairwise circle collision so bags bump & stack organically!
+      if (!floorOpen) {
+        for (let i = 0; i < bags.length; i++) {
+          const a = bags[i];
+          if (elapsed < a.delay) continue;
+          for (let j = i + 1; j < bags.length; j++) {
+            const b = bags[j];
+            if (elapsed < b.delay) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = (a.r + b.r) * 0.76;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 0.1 && d2 < minDist * minDist) {
+              const d = Math.sqrt(d2);
+              const nx = dx / d;
+              const ny = dy / d;
+              const overlap = (minDist - d) * 0.5;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              // Transfer playful bump momentum vertically
+              const relVy = b.vy - a.vy;
+              if (ny > 0.35 && relVy < -140) {
+                a.vy = -Math.abs(relVy) * 0.22;
+                b.vy = Math.abs(relVy) * 0.08;
+                audio.playLuggageBounce(0.35);
+              }
+            }
+          }
+        }
+      }
+
+      // Draw suitcases with soft drop shadow
+      for (let i = 0; i < bags.length; i++) {
+        const b = bags[i];
+        if (elapsed < b.delay || b.y > h + b.size) continue;
+        if (!b.img.complete || b.img.naturalWidth === 0) continue;
+
+        const aspect = b.img.naturalWidth / b.img.naturalHeight;
+        const dw = aspect >= 1 ? b.size : b.size * aspect;
+        const dh = aspect >= 1 ? b.size / aspect : b.size;
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 5;
+        ctx.drawImage(b.img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+
   if (!active) return null;
   return (
-    <div className="trolley-transition" aria-hidden="true">
-      <div className="trolley-lane top">
-        <div className="trolley-track move-right">
-          <TrolleySVG seed={0} />
-          <TrolleySVG seed={1} />
-          <TrolleySVG seed={2} />
-        </div>
-      </div>
-
-      {label && <div className="trolley-label-pill">{label}</div>}
-
-      <div className="trolley-lane bottom">
-        <div className="trolley-track move-left">
-          <TrolleySVG flip seed={2} />
-          <TrolleySVG flip seed={0} />
-          <TrolleySVG flip seed={1} />
-        </div>
-      </div>
+    <div className="cascade-transition" aria-hidden="true">
+      <canvas ref={canvasRef} className="cascade-canvas" />
+      {label && <div className="trolley-label-pill cascade-label">{label}</div>}
     </div>
   );
 }
+
+export { TrolleyTransition as LuggageCascadeTransition };

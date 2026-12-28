@@ -3,6 +3,7 @@ import { AIRPORTS } from '../game/airports';
 import type { AirportStage, StageResult } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
 import { ConfettiCanvas } from './ConfettiCanvas';
+import { CountryFlag } from './CountryFlag';
 
 interface ResultModalProps {
   airport: AirportStage;
@@ -40,8 +41,8 @@ export function ResultModal({
             <span className="ticket-header-left">
               Stage {airport.stage} of {AIRPORTS.length}
             </span>
-            <span className="ticket-header-right">
-              {airport.flag} {airport.city}
+            <span className="ticket-header-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <CountryFlag flag={airport.flag} size={16} title={airport.country} /> {airport.city}
             </span>
           </div>
 
@@ -76,7 +77,7 @@ export function ResultModal({
             <p className="ticket-subtitle" style={{ marginBottom: 8 }}>
               {result.won
                 ? result.newUnlock && nextAirport
-                  ? `Unlocked ${nextAirport.flag} ${nextAirport.city}! Every bag reached the right belt.`
+                  ? `Unlocked ${nextAirport.city}! Every bag reached the right belt.`
                   : 'Every bag reached the right belt!'
                 : 'Wrong bags hit the wrong belts. Ready to manage the next rush?'}
             </p>
@@ -134,8 +135,8 @@ export function ResultModal({
                 onClick={onNext}
               >
                 <Plane size={19} />
-                <span>
-                  Fly to {nextAirport.flag} {nextAirport.city}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  Fly to <CountryFlag flag={nextAirport.flag} size={17} title={nextAirport.country} /> {nextAirport.city}
                 </span>
               </button>
             ) : (

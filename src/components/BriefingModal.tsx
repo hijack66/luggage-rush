@@ -1,6 +1,8 @@
+import { Plane } from 'lucide-react';
 import { AIRPORTS, SPECIAL_DESCRIPTIONS } from '../game/airports';
 import { getTierUnlockForStage } from '../game/spriteCatalog';
 import type { AirportStage } from '../game/types';
+import { CountryFlag } from './CountryFlag';
 import { ShapeBadge } from './ShapeBadge';
 
 interface BriefingModalProps {
@@ -8,6 +10,64 @@ interface BriefingModalProps {
   colorblindShapes: boolean;
   onStart: () => void;
   onBack: () => void;
+}
+
+// Deterministic realistic boarding-pass fields per stage
+function getBoardingMeta(stage: number) {
+  const flightNum = `NMB ${100 + stage * 3}`;
+  const gateLetter = ['A', 'B', 'C', 'D'][stage % 4];
+  const gateNum = String(((stage * 3) % 18) + 1).padStart(2, '0');
+  const hour = String(7 + (stage % 12)).padStart(2, '0');
+  const min = ['05', '15', '25', '35', '45', '55'][stage % 6];
+  const seatRow = 6 + ((stage * 2) % 22);
+  const seatCol = ['A', 'C', 'D', 'F'][stage % 4];
+  const group = `GROUP ${1 + (stage % 3)}`;
+  return {
+    flight: flightNum,
+    gate: `${gateLetter}${gateNum}`,
+    boarding: `${hour}:${min}`,
+    seat: `${seatRow}${seatCol}`,
+    group,
+  };
+}
+
+function BarcodeSVG({ seed }: { seed: number }) {
+  const bars: Array<{ x: number; w: number }> = [];
+  let cx = 0;
+  for (let i = 0; i < 36; i++) {
+    const bit = ((seed * 31 + i * 17) % 7);
+    const w = bit < 2 ? 2.4 : bit < 4 ? 1.5 : 0.9;
+    bars.push({ x: cx, w });
+    cx += w + (bit % 2 === 0 ? 1.8 : 1.1);
+  }
+  return (
+    <svg viewBox={`0 0 ${cx} 28`} className="bp-barcode-svg" preserveAspectRatio="none" aria-hidden="true">
+      {bars.map((b, i) => (
+        <rect key={i} x={b.x} y={0} width={b.w} height={28} fill="#1a2238" rx="0.3" />
+      ))}
+    </svg>
+  );
+}
+
+function MiniQRSVG({ seed }: { seed: number }) {
+  const cells: Array<{ x: number; y: number }> = [];
+  for (let y = 0; y < 7; y++) {
+    for (let x = 0; x < 7; x++) {
+      const inCorner =
+        (x < 2 && y < 2) || (x > 4 && y < 2) || (x < 2 && y > 4);
+      if (inCorner || ((x * 7 + y * 13 + seed) % 3 === 0)) {
+        cells.push({ x, y });
+      }
+    }
+  }
+  return (
+    <svg viewBox="0 0 7 7" className="bp-qr-svg" aria-hidden="true">
+      <rect width="7" height="7" fill="#ffffff" />
+      {cells.map((c, i) => (
+        <rect key={i} x={c.x} y={c.y} width={0.86} height={0.86} fill="#1a2238" rx="0.1" />
+      ))}
+    </svg>
+  );
 }
 
 export function BriefingModal({
@@ -18,34 +78,96 @@ export function BriefingModal({
 }: BriefingModalProps) {
   const introSpec = airport.introduces ? SPECIAL_DESCRIPTIONS[airport.introduces] : null;
   const tierUnlock = getTierUnlockForStage(airport.stage);
+  const meta = getBoardingMeta(airport.stage);
+  const primaryDest = airport.belts[0];
 
   return (
     <div className="modal-backdrop">
-      <div className="ticket-card">
+      <div className="boarding-card">
+        {/* Airline Branding Header */}
         <div
-          className="ticket-header"
-          style={{ background: `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})` }}
+          className="bp-header"
+          style={{
+            background: `linear-gradient(135deg, ${airport.theme.bgTop}, ${airport.theme.accent})`,
+          }}
         >
-          <span className="ticket-header-left">
-            Stage {airport.stage} of {AIRPORTS.length}
-          </span>
-          <span className="ticket-header-right">
-            {airport.flag} {airport.city}
+          <div className="bp-brand">
+            <Plane size={17} strokeWidth={2.4} />
+            <span>NMB AIR</span>
+            <span className="bp-badge-class">EXPRESS</span>
+          </div>
+          <span className="bp-stage-pill">
+            STAGE {airport.stage}/{AIRPORTS.length}
           </span>
         </div>
 
-        <div className="ticket-body">
-          <h2 className="ticket-title">{airport.city}</h2>
-          <p className="ticket-subtitle">
-            {airport.country} · {airport.airportName}
-          </p>
-          <p className="ticket-copy">
-            Read the glowing city tag under each bag and sort fast! Hit <strong>×5</strong> for{' '}
-            <strong>FEVER 2×</strong>. Goals: <strong>{airport.targetScore}</strong> pts &amp;{' '}
-            <strong>×{airport.targetChain}</strong> chain for all <strong>5★</strong>.
-          </p>
+        {/* Route Banner */}
+        <div className="bp-route-row">
+          <div className="bp-airport-col">
+            <span className="bp-field-label">DEPARTURE</span>
+            <div className="bp-city-line">
+              <CountryFlag flag={airport.flag} size={20} title={airport.country} />
+              <strong>{airport.city}</strong>
+            </div>
+            <span className="bp-airport-sub">{airport.airportName}</span>
+          </div>
 
-          <div className="ticket-divider" />
+          <div className="bp-route-arrow" aria-hidden="true">
+            <Plane size={18} />
+          </div>
+
+          <div className="bp-airport-col right">
+            <span className="bp-field-label">DESTINATION</span>
+            <div className="bp-city-line right">
+              <CountryFlag flag={primaryDest.flag} size={20} title={primaryDest.city} />
+              <strong>{primaryDest.city}</strong>
+            </div>
+            <span className="bp-airport-sub">
+              +{Math.max(0, airport.belts.length - 1)} more {airport.belts.length > 2 ? 'belts' : 'belt'}
+            </span>
+          </div>
+        </div>
+
+        {/* Realistic Boarding Info Grid */}
+        <div className="bp-meta-grid">
+          <div className="bp-meta-cell wide">
+            <span className="bp-field-label">PASSENGER</span>
+            <span className="bp-field-val">CAPTAIN RUSH</span>
+          </div>
+          <div className="bp-meta-cell">
+            <span className="bp-field-label">FLIGHT</span>
+            <span className="bp-field-val">{meta.flight}</span>
+          </div>
+          <div className="bp-meta-cell">
+            <span className="bp-field-label">GATE</span>
+            <span className="bp-field-val">{meta.gate}</span>
+          </div>
+          <div className="bp-meta-cell">
+            <span className="bp-field-label">BOARDING</span>
+            <span className="bp-field-val">{meta.boarding}</span>
+          </div>
+          <div className="bp-meta-cell">
+            <span className="bp-field-label">SEAT</span>
+            <span className="bp-field-val">{meta.seat}</span>
+          </div>
+          <div className="bp-meta-cell">
+            <span className="bp-field-label">GROUP</span>
+            <span className="bp-field-val bp-group-chip">{meta.group}</span>
+          </div>
+        </div>
+
+        {/* Perforated Tear Line */}
+        <div className="bp-perforation" aria-hidden="true">
+          <span className="bp-notch left" />
+          <span className="bp-dash" />
+          <span className="bp-notch right" />
+        </div>
+
+        {/* Sort Belts Legend + Goals */}
+        <div className="bp-body">
+          <p className="bp-goal-line">
+            Goal: <strong>{airport.targetScore}</strong> pts &amp; <strong>×{airport.targetChain}</strong> chain for <strong>5★</strong> · Hit <strong>×5</strong> for FEVER 2×
+          </p>
 
           <div className="belt-legend-grid">
             {airport.belts.map((b) => (
@@ -55,7 +177,7 @@ export function BriefingModal({
                 style={{ background: b.color, color: b.textColor }}
               >
                 {colorblindShapes && <ShapeBadge shape={b.shape} color={b.textColor} size={13} />}
-                <span>{b.flag}</span>
+                <CountryFlag flag={b.flag} size={17} title={b.city} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {b.city}
                 </span>
@@ -90,18 +212,29 @@ export function BriefingModal({
             </div>
           )}
 
+          {/* Barcode & QR Stub */}
+          <div className="bp-code-strip">
+            <div className="bp-barcode-wrap">
+              <BarcodeSVG seed={airport.stage} />
+              <span className="bp-code-caption">
+                {meta.flight} · {meta.gate} · {airport.totalBags} BAGS
+              </span>
+            </div>
+            <MiniQRSVG seed={airport.stage} />
+          </div>
+
           <button
             id="btn-start-belt"
             className="toy-btn toy-btn-primary"
             style={{ width: '100%' }}
             onClick={onStart}
           >
-            Start the belt
+            Let the rush begin!
           </button>
 
           <button
             className="toy-btn toy-btn-soft"
-            style={{ width: '100%', marginTop: 9, padding: '11px 18px', fontSize: '0.94rem' }}
+            style={{ width: '100%', marginTop: 8, padding: '10px 18px', fontSize: '0.92rem' }}
             onClick={onBack}
           >
             Back to world map

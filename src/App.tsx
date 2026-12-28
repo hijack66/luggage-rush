@@ -104,14 +104,24 @@ export function App() {
           isRecord = updated.newRecord;
           return updated.save;
         });
-        setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
-        setPhase(res.won ? 'won' : 'lost');
+        audio.setBeltRunning(false);
+        if (!res.won) {
+          // Display falling-luggage cascade transition on game-over!
+          runWithTrolleys('Flight missed!', () => {
+            setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
+            setPhase('lost');
+          });
+        } else {
+          setResult({ ...res, newUnlock: unlockedNow, newRecord: isRecord });
+          setPhase('won');
+        }
       },
     });
     gameSceneRef.current = gs;
     gs.setSettings(saveRef.current.settings.reduceMotion, saveRef.current.equippedSkin);
     gs.configureStage(ap, 'gameplay');
     return () => {
+      audio.setBeltRunning(false);
       gs.dispose();
       gameSceneRef.current = null;
     };
@@ -136,11 +146,11 @@ export function App() {
 
   const runWithTrolleys = useCallback((label: string, fn: () => void) => {
     audio.unlock();
-    audio.playWhoosh();
+    audio.playLuggageBounce(0.65);
     setTransitionLabel(label);
     setTransitionActive(true);
-    window.setTimeout(() => fn(), 420);
-    window.setTimeout(() => setTransitionActive(false), 1080);
+    window.setTimeout(() => fn(), 560);
+    window.setTimeout(() => setTransitionActive(false), 1240);
   }, []);
 
   const enterAirport = useCallback(
@@ -151,7 +161,8 @@ export function App() {
       selectedStageRef.current = clamped;
       setResult(null);
       setPhase('briefing');
-      runWithTrolleys(`Boarding ${ap.flag} ${ap.city}...`, () => {
+      audio.setBeltRunning(false);
+      runWithTrolleys(`Boarding ${ap.city}...`, () => {
         setScreen('playing');
         gameSceneRef.current?.configureStage(ap, 'gameplay');
       });
@@ -160,6 +171,7 @@ export function App() {
   );
 
   const openGlobe = useCallback(() => {
+    audio.setBeltRunning(false);
     runWithTrolleys('Returning to world map...', () => {
       setScreen('globe');
       setPhase('briefing');
@@ -290,6 +302,7 @@ export function App() {
 
           <GameplayHUD
             hud={hud}
+            airport={airport}
             colorblindShapes={save.settings.colorblindShapes}
             isInteractive={phase === 'active'}
             onPause={handlePause}

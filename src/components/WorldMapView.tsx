@@ -12,6 +12,7 @@ import { MapAirlinerSVG, MapLandmarkSVG } from '../game/mapLandmarks';
 import { getSkinById } from '../game/skins';
 import type { AirportStage, StageRecord } from '../game/types';
 import { isLand, LAND_POLYS } from '../game/worldData';
+import { CountryFlag } from './CountryFlag';
 
 const MAP_W = 1600;
 const MAP_H = 840;
@@ -410,16 +411,99 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
               ))}
             </g>
 
-            {/* Clean cream-mint continents with crisp coastline borders */}
-            {continentPaths.map((d, i) => (
+            {/* Clean continent-colored landmasses with crisp coastline borders */}
+            {continentPaths.map((d, i) => {
+              // Subtle pastel palette differentiating continents while preserving bright playful identity
+              const fill =
+                i <= 3
+                  ? '#ecf8ef' // North America & Caribbean (soft sage-mint)
+                  : i === 4
+                    ? '#f3f7e8' // South America (soft warm lime-cream)
+                    : i <= 7
+                      ? '#f2f0fb' // Europe, UK & Ireland (soft airy lavender-cream)
+                      : i <= 9
+                        ? '#fdf4e7' // Africa & Madagascar (soft warm sand-cream)
+                        : i <= 16
+                          ? '#eaf8f4' // Asia & Islands (fresh mint-cream)
+                          : i <= 20
+                            ? '#e7f5fa' // Australia, NZ & Oceania (soft aqua-cream)
+                            : '#f0f7fb'; // Antarctica
+              const stroke =
+                i <= 3
+                  ? '#5fa69f'
+                  : i === 4
+                    ? '#73a67d'
+                    : i <= 7
+                      ? '#7888b8'
+                      : i <= 9
+                        ? '#c49b6c'
+                        : i <= 16
+                          ? '#55a69b'
+                          : '#589db8';
+              return (
+                <path
+                  key={`land-${i}`}
+                  d={d}
+                  fill={fill}
+                  stroke={stroke}
+                  strokeWidth="4.6"
+                  strokeLinejoin="round"
+                />
+              );
+            })}
+
+            {/* Subtle dashed regional / country border hints inside major continents */}
+            {[
+              // North America (Canada / US / Mexico hints)
+              'M 185 215 L 445 215',
+              'M 280 285 L 390 295',
+              // South America
+              'M 425 490 L 495 510 L 535 460',
+              'M 445 585 L 545 605',
+              // Europe / Middle East / Asia separation
+              'M 785 205 L 820 260 L 795 295',
+              'M 865 180 L 915 245 L 950 250',
+              'M 950 250 L 985 335 L 1060 355',
+              'M 1035 205 L 1160 225 L 1245 215',
+              // Africa sub-regions
+              'M 740 385 L 930 390',
+              'M 855 390 L 875 515 L 925 545',
+            ].map((bd, i) => (
               <path
-                key={`land-${i}`}
-                d={d}
-                fill="#f6fbf2"
-                stroke="#58a8bf"
-                strokeWidth="5.5"
-                strokeLinejoin="round"
+                key={`bdr-${i}`}
+                d={bd}
+                fill="none"
+                stroke="#64748b"
+                strokeWidth="2.1"
+                strokeDasharray="6 6"
+                strokeLinecap="round"
+                opacity="0.28"
               />
+            ))}
+
+            {/* Quiet uppercase continent names for clean geographical readability */}
+            {[
+              { x: 300, y: 175, label: 'NORTH AMERICA' },
+              { x: 485, y: 545, label: 'SOUTH AMERICA' },
+              { x: 830, y: 172, label: 'EUROPE' },
+              { x: 840, y: 455, label: 'AFRICA' },
+              { x: 1120, y: 195, label: 'ASIA' },
+              { x: 1315, y: 635, label: 'OCEANIA' },
+            ].map((c) => (
+              <text
+                key={c.label}
+                x={c.x}
+                y={c.y}
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="800"
+                letterSpacing="2.4"
+                fill="#334155"
+                opacity="0.28"
+                style={{ fontFamily: 'var(--font-ui)', pointerEvents: 'none' }}
+              >
+                {c.label}
+              </text>
             ))}
 
             {/* Subtle dotted flight route arc between previous & selected city */}
@@ -474,7 +558,7 @@ export const WorldMapView = forwardRef<WorldMapHandle, WorldMapViewProps>(
 
                 {showLabel && (
                   <span className={`map-city-pill ${isSelected ? 'selected' : ''}`}>
-                    {isLocked ? <Lock size={9} /> : <span>{ap.flag}</span>}
+                    {isLocked ? <Lock size={9} /> : <CountryFlag flag={ap.flag} size={14} title={ap.country} />}
                     <span>{ap.city}</span>
                     {hasStars && <span className="map-mini-star">★</span>}
                   </span>

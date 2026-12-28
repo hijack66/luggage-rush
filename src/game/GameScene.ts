@@ -149,6 +149,36 @@ function createFloorTileTexture(colorA: string, colorB: string): THREE.CanvasTex
   return tex;
 }
 
+function createBrushedSteelTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#eef2f6');
+  grad.addColorStop(0.28, '#c3ccd6');
+  grad.addColorStop(0.54, '#e3e8ee');
+  grad.addColorStop(0.82, '#9fa9b5');
+  grad.addColorStop(1, '#cdd5de');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+  // Fine brushed linear streaks
+  for (let i = 0; i < 420; i++) {
+    const y = Math.random() * 128;
+    const x = Math.random() * 220;
+    const len = 18 + Math.random() * 68;
+    const light = Math.random() > 0.45;
+    ctx.fillStyle = light ? 'rgba(255,255,255,0.16)' : 'rgba(30,41,59,0.11)';
+    ctx.fillRect(x, y, len, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class GameScene {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -164,6 +194,7 @@ export class GameScene {
 
   private floorMat!: THREE.MeshStandardMaterial;
   private mainBeltTex!: THREE.CanvasTexture;
+  private steelTex!: THREE.CanvasTexture;
   private emitterFan!: THREE.Group;
   private curtainStrips: Array<{
     pivot: THREE.Group;
@@ -324,11 +355,13 @@ export class GameScene {
     mainBelt.receiveShadow = true;
     this.worldRoot.add(mainBelt);
 
-    // Brushed steel side railings along central conveyor
+    // Brushed stainless-steel side railings along central conveyor
+    this.steelTex = createBrushedSteelTexture();
     const steelWallMat = new THREE.MeshStandardMaterial({
-      color: '#b8c4d4',
-      roughness: 0.28,
-      metalness: 0.72,
+      color: '#dfe6ee',
+      map: this.steelTex,
+      roughness: 0.3,
+      metalness: 0.78,
     });
     const steelTubeMat = new THREE.MeshStandardMaterial({
       color: '#eef3f9',
@@ -452,7 +485,7 @@ export class GameScene {
     mountBar.position.set(0, 2.24, 1.24);
     emitter.add(mountBar);
 
-    // 7 tall overlapping top-hinged flexible rubber strips (hangs y=2.24 -> y=0.28!)
+    // 7 tall overlapping solid black rubber curtain strips (hangs y=2.24 -> y=0.28!)
     const stripCount = 7;
     const stripSpan = 2.18;
     for (let i = 0; i < stripCount; i++) {
@@ -461,11 +494,9 @@ export class GameScene {
       pivot.position.set(stripX, 2.24, 1.24);
 
       const mat = new THREE.MeshStandardMaterial({
-        color: i % 2 === 0 ? '#f0ae24' : '#e09d18',
-        roughness: 0.36,
-        metalness: 0.04,
-        transparent: true,
-        opacity: 0.9,
+        color: i % 2 === 0 ? '#11141c' : '#090b10',
+        roughness: 0.48,
+        metalness: 0.14,
       });
       const stripMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.96, 0.044), mat);
       stripMesh.position.y = -0.98; // hangs straight down from hinge
@@ -603,8 +634,8 @@ export class GameScene {
       this.landmarkObj = null;
     }
     this.landmarkObj = buildLandmark(stage.landmark, stage.theme.towerTrim);
-    this.landmarkObj.position.set(3.55, 0, -4.4);
-    this.landmarkObj.scale.setScalar(1.02);
+    this.landmarkObj.position.set(3.25, 0, -4.35);
+    this.landmarkObj.scale.setScalar(0.84);
     this.worldRoot.add(this.landmarkObj);
 
     this.rebuildSideBelts(stage.belts);
@@ -692,9 +723,10 @@ export class GameScene {
           : [-0.95, 1.55, 4.05];
 
     const steelWallMat = new THREE.MeshStandardMaterial({
-      color: '#b8c4d4',
-      roughness: 0.28,
-      metalness: 0.72,
+      color: '#dfe6ee',
+      map: this.steelTex,
+      roughness: 0.3,
+      metalness: 0.78,
     });
     const steelTubeMat = new THREE.MeshStandardMaterial({
       color: '#eef3f9',
@@ -705,6 +737,16 @@ export class GameScene {
       color: '#3b4658',
       roughness: 0.36,
       metalness: 0.65,
+    });
+    const blackCurtainEven = new THREE.MeshStandardMaterial({
+      color: '#11141c',
+      roughness: 0.5,
+      metalness: 0.12,
+    });
+    const blackCurtainOdd = new THREE.MeshStandardMaterial({
+      color: '#090b10',
+      roughness: 0.5,
+      metalness: 0.12,
     });
 
     defs.forEach((def) => {
@@ -722,7 +764,7 @@ export class GameScene {
       beltMesh.userData = { beltId: def.id };
       this.beltsGroup.add(beltMesh);
 
-      // Brushed steel side belt railings + tubular chrome top rails + brackets
+      // Brushed stainless-steel side belt railings + tubular chrome top rails + brackets
       [-0.85, 0.85].forEach((rz) => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.34, 0.15), steelWallMat);
         rail.position.set(xDir * 4.05, 0.2, z + rz);
@@ -743,7 +785,7 @@ export class GameScene {
         });
       });
 
-      // Arch gantry pillar holding the projected city+flag sign
+      // Arch gantry pillar holding solid black side rubber curtain + projected city/flag sign
       const gantry = new THREE.Group();
       gantry.position.set(xDir * 3.15, 0, z);
       const pillarMat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.35 });
@@ -761,6 +803,19 @@ export class GameScene {
       const barCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 2.14), steelTubeMat);
       barCap.position.set(0, 1.58, 0);
       gantry.add(barCap);
+
+      // Solid black hanging side-belt chute strips along both sides of the conveyor
+      for (let c = 0; c < 4; c++) {
+        const cz = -0.58 + c * 0.39;
+        const flap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.055, 1.06, 0.36),
+          c % 2 === 0 ? blackCurtainEven : blackCurtainOdd,
+        );
+        flap.position.set(xDir * -0.04, 0.85, cz);
+        flap.castShadow = true;
+        gantry.add(flap);
+      }
+
       this.beltsGroup.add(gantry);
 
       this.sideBelts.push({
@@ -783,13 +838,15 @@ export class GameScene {
     this.countdownTimer = 1.05;
     this.bannerText = 'Let the rush begin!';
     audio.setMusicMode('gameplay');
-    audio.playWhoosh();
+    audio.setBeltRunning(true);
+    audio.playAirportChime(0, 0.3);
     this.emitHud();
   }
 
   public pause(): void {
     if (this.mode === 'gameplay' && (this.phase === 'active' || this.phase === 'countdown')) {
       this.phase = 'paused';
+      audio.setBeltRunning(false);
       audio.setMusicMode('ambient');
       this.emitHud();
     }
@@ -798,6 +855,7 @@ export class GameScene {
   public resume(): void {
     if (this.mode === 'gameplay' && this.phase === 'paused') {
       this.phase = 'active';
+      audio.setBeltRunning(true);
       audio.setMusicMode('gameplay');
       this.emitHud();
     }
@@ -913,7 +971,7 @@ export class GameScene {
     this.draggingBag = null;
 
     if (this.mode === 'gameplay') {
-      audio.playWhoosh();
+      audio.playLuggageSlide();
       if (!bag.wrongSort) {
         belt.pulseRight = 0.5;
         this.chain++;
@@ -988,7 +1046,7 @@ export class GameScene {
       this.bannerText = 'FINAL RUSH!';
       this.bannerTone = 'rush';
       this.bannerClearTimer = 1.4;
-      audio.playWhoosh();
+      audio.playAirportChime(1, 0.3);
       try { navigator.vibrate?.([25, 25, 40]); } catch { /* noop */ }
     }
   }
@@ -1395,14 +1453,11 @@ export class GameScene {
       strip.angle = Math.max(-1.08, Math.min(0.01, strip.angle));
       strip.pivot.rotation.x = strip.angle;
 
-      // Subtle light/shadow darkening inside the emitter tunnel when closed vs bright when pushed out
+      // Subtle light catch on solid black matte industrial rubber strips
       const lit = Math.max(0, Math.min(1, -strip.angle / 0.75));
-      const shade = 0.74 + lit * 0.26;
-      strip.mat.color.setRGB(
-        (sIdx % 2 === 0 ? 0.94 : 0.88) * shade,
-        (sIdx % 2 === 0 ? 0.68 : 0.61) * shade,
-        (sIdx % 2 === 0 ? 0.14 : 0.1) * shade,
-      );
+      const base = sIdx % 2 === 0 ? 0.08 : 0.05;
+      const sheen = lit * 0.07;
+      strip.mat.color.setRGB(base + sheen, base + sheen * 1.05, base + sheen * 1.18);
     }
 
     // Clear rip icon state after animation
@@ -1484,6 +1539,7 @@ export class GameScene {
             // Reached the bottom chute!
             b.state = 'falling';
             b.sortT = 0;
+            audio.playLuggageDrop();
             if (b.special === 'contraband') {
               // Safely dropped contraband into the reject bin!
               this.sortedCorrect++;

@@ -17,6 +17,7 @@ import {
 import { AIRPORTS, REGIONS } from '../game/airports';
 import { audio } from '../game/audio';
 import type { StageRecord } from '../game/types';
+import { CountryFlag } from './CountryFlag';
 import { WorldMapView, type WorldMapHandle } from './WorldMapView';
 
 interface GlobeScreenProps {
@@ -179,8 +180,9 @@ export function GlobeScreen({
           </button>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 className="globe-card-title">
-              {airport.flag} {airport.city}
+            <h2 className="globe-card-title" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <CountryFlag flag={airport.flag} size={24} title={airport.country} />
+              <span>{airport.city}</span>
             </h2>
             <p className="globe-card-subtitle">
               {airport.country} · {airport.airportName}
@@ -243,8 +245,8 @@ export function GlobeScreen({
               onClick={onQuickStart}
             >
               <Play size={15} fill="currentColor" />
-              <span>
-                Tap to start {highestUnlocked.flag} {highestUnlocked.city}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Tap to start <CountryFlag flag={highestUnlocked.flag} size={16} title={highestUnlocked.country} /> {highestUnlocked.city}
               </span>
             </button>
           )}

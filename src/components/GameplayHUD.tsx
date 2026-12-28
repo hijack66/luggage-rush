@@ -1,10 +1,13 @@
 import { Flame, Pause, Plane, ShieldAlert, Zap } from 'lucide-react';
-import type { HudSnapshot } from '../game/types';
+import { MapLandmarkSVG } from '../game/mapLandmarks';
+import type { AirportStage, HudSnapshot } from '../game/types';
 import { BoardingPasses } from './BoardingPasses';
+import { CountryFlag } from './CountryFlag';
 import { ShapeBadge } from './ShapeBadge';
 
 interface GameplayHUDProps {
   hud: HudSnapshot;
+  airport?: AirportStage;
   colorblindShapes: boolean;
   isInteractive: boolean;
   onPause: () => void;
@@ -14,6 +17,7 @@ interface GameplayHUDProps {
 
 export function GameplayHUD({
   hud,
+  airport,
   colorblindShapes,
   isInteractive,
   onPause,
@@ -63,6 +67,17 @@ export function GameplayHUD({
         </button>
       </div>
 
+      {/* Subtle Visual Airport Landmark Reminder Badge */}
+      {airport && isInteractive && (
+        <div className="hud-landmark-chip" aria-label={`Current airport: ${airport.city}, ${airport.country}`}>
+          <span className="hud-landmark-icon" aria-hidden="true">
+            <MapLandmarkSVG kind={airport.landmark} accent={airport.theme.towerTrim} size={22} />
+          </span>
+          <CountryFlag flag={airport.flag} size={14} title={airport.country} />
+          <span className="hud-landmark-city">{airport.city}</span>
+        </div>
+      )}
+
       {/* Clickable City+Flag Belt Signs */}
       {isInteractive && (
         <div className="bag-tags-layer">
@@ -89,7 +104,7 @@ export function GameplayHUD({
               aria-label={`Sort to ${sign.city}`}
             >
               {colorblindShapes && <ShapeBadge shape={sign.shape} color={sign.textColor} size={13} />}
-              <span>{sign.flag}</span>
+              <CountryFlag flag={sign.flag} size={16} title={sign.city} />
               <span>{sign.city}</span>
               <span className="belt-hotkey">{sign.hotkey}</span>
             </button>
@@ -141,7 +156,7 @@ export function GameplayHUD({
                         <ShapeBadge shape={tag.shape} color={tag.textColor} size={11} />
                       </span>
                     )}
-                    <span>{tag.flag}</span>
+                    <CountryFlag flag={tag.flag} size={16} title={tag.city} />
                     <span>{tag.city}</span>
                   </>
                 )}

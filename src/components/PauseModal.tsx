@@ -1,4 +1,5 @@
 import type { AirportStage } from '../game/types';
+import { CountryFlag } from './CountryFlag';
 
 interface PauseModalProps {
   airport: AirportStage;
@@ -27,8 +28,8 @@ export function PauseModal({
           }}
         >
           <span className="ticket-header-left">Paused</span>
-          <span className="ticket-header-right">
-            {airport.flag} {airport.city}
+          <span className="ticket-header-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <CountryFlag flag={airport.flag} size={16} title={airport.country} /> {airport.city}
           </span>
         </div>
 

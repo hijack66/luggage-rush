@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolvePropUrl, resolveSpriteUrl } from './assets/themes';
 import type { SpecialKind } from './types';
 
 export interface SpriteBagHandle {
@@ -123,7 +124,7 @@ export function buildSpriteBag(spriteId: string, special: SpecialKind): SpriteBa
     }
   };
 
-  spriteMat.map = getPngTexture(`./sprites/${spriteId}.png`, applyAspect);
+  spriteMat.map = getPngTexture(resolveSpriteUrl(spriteId), applyAspect);
   spriteMat.needsUpdate = true;
 
   let beacon: THREE.Mesh | undefined;
@@ -180,7 +181,7 @@ export function buildAirportProp(propId: string, maxWorld: number): THREE.Group 
     }
   };
 
-  mat.map = getPngTexture(`./props/${propId}.png`, applyAspect);
+  mat.map = getPngTexture(resolvePropUrl(propId), applyAspect);
   mat.needsUpdate = true;
   return group;
 }

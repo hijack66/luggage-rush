@@ -1,9 +1,9 @@
 // Simplified world continent polygons [lon, lat] for crisp dotted-continent 3D globe.
 // Rasterized once into a fast offscreen lookup mask with zero external assets.
 
-type Poly = Array<[number, number]>;
+export type Poly = Array<[number, number]>;
 
-const LAND_POLYS: Poly[] = [
+export const LAND_POLYS: Poly[] = [
   // North America
   [
     [-168, 66], [-162, 70], [-140, 70], [-125, 69], [-110, 68], [-94, 68],

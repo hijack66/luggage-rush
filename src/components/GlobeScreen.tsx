@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import { AIRPORTS, REGIONS } from '../game/airports';
 import { audio } from '../game/audio';
-import { GlobeScene } from '../game/GlobeScene';
-import type { ProjectedGlobePin, StageRecord } from '../game/types';
+import type { StageRecord } from '../game/types';
+import { WorldMapView, type WorldMapHandle } from './WorldMapView';
 
 interface GlobeScreenProps {
   selectedStage: number;
@@ -48,39 +48,13 @@ export function GlobeScreen({
   onOpenShop,
   onOpenSettings,
 }: GlobeScreenProps) {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const sceneRef = useRef<GlobeScene | null>(null);
-  const [pins, setPins] = useState<ProjectedGlobePin[]>([]);
+  const mapRef = useRef<WorldMapHandle | null>(null);
 
   const airport = AIRPORTS[Math.max(0, selectedStage - 1)];
   const highestUnlocked = AIRPORTS[Math.max(0, unlockedStage - 1)];
   const record = stageRecords[airport.id];
   const isLocked = airport.stage > unlockedStage;
   const totalStars = Object.values(stageRecords).reduce((sum, r) => sum + r.stars, 0);
-
-  useEffect(() => {
-    if (!mountRef.current) return;
-    const gs = new GlobeScene(mountRef.current, {
-      onPinsUpdate: setPins,
-    });
-    sceneRef.current = gs;
-    gs.applyParticleColors(equippedSkin);
-    gs.setSelectedStage(selectedStage, unlockedStage, stageRecords, false);
-    return () => {
-      gs.dispose();
-      sceneRef.current = null;
-    };
-    // Mount once
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    sceneRef.current?.setSelectedStage(selectedStage, unlockedStage, stageRecords, true);
-  }, [selectedStage, unlockedStage, stageRecords]);
-
-  useEffect(() => {
-    sceneRef.current?.applyParticleColors(equippedSkin);
-  }, [equippedSkin]);
 
   const handleStep = (delta: number) => {
     const next = Math.max(1, Math.min(AIRPORTS.length, selectedStage + delta));
@@ -91,12 +65,7 @@ export function GlobeScreen({
   };
 
   return (
-    <div
-      className="globe-screen"
-      style={{
-        background: `linear-gradient(180deg, ${airport.theme.bgTop} 0%, ${airport.theme.bgBottom} 100%)`,
-      }}
-    >
+    <div className="globe-screen world-map-bg">
       {/* Top Bar */}
       <div className="globe-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -147,15 +116,25 @@ export function GlobeScreen({
         </div>
       </div>
 
-      {/* Clean Particle-Luggage 3D Globe with Iconic Landmarks */}
-      <div ref={mountRef} className="scene-layer" />
+      {/* Spacious Bright Illustrated 2.5D World Map */}
+      <WorldMapView
+        ref={mapRef}
+        selectedStage={selectedStage}
+        unlockedStage={unlockedStage}
+        equippedSkin={equippedSkin}
+        stageRecords={stageRecords}
+        onSelectStage={(s) => {
+          audio.playGlobeTick();
+          onSelectStage(s);
+        }}
+      />
 
-      {/* Subtle Zoom Controls on Right Edge */}
+      {/* Zoom Controls */}
       <div className="globe-zoom-rail">
         <button
           id="btn-zoom-in"
           className="zoom-btn"
-          onClick={() => sceneRef.current?.zoomBy(-1.1)}
+          onClick={() => mapRef.current?.zoomBy(0.38)}
           aria-label="Zoom in"
         >
           <ZoomIn size={17} />
@@ -163,33 +142,11 @@ export function GlobeScreen({
         <button
           id="btn-zoom-out"
           className="zoom-btn"
-          onClick={() => sceneRef.current?.zoomBy(1.1)}
+          onClick={() => mapRef.current?.zoomBy(-0.38)}
           aria-label="Zoom out"
         >
           <ZoomOut size={17} />
         </button>
-      </div>
-
-      {/* Projected Clean City + Flag Pins */}
-      <div className="globe-pins-layer">
-        {pins.map((pin) => {
-          if (!pin.visible) return null;
-          return (
-            <button
-              key={pin.id}
-              className={`globe-pin ${pin.selected ? 'selected' : pin.locked ? 'locked' : 'unlocked'}`}
-              style={{ left: pin.x, top: pin.y }}
-              onClick={() => {
-                audio.playGlobeTick();
-                onSelectStage(pin.stage);
-              }}
-              aria-label={`${pin.city} ${pin.locked ? '(Locked)' : '(Unlocked)'}`}
-            >
-              {pin.locked ? <Lock size={11} /> : <span>{pin.flag}</span>}
-              <span>{pin.city}</span>
-            </button>
-          );
-        })}
       </div>
 
       {/* Bottom Stage Card with Region Tabs + 5 Stars + Actions */}

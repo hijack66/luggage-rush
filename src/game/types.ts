@@ -29,7 +29,7 @@ export type RegionId =
   | 'americas'
   | 'asia-pacific';
 
-export type GameScreen = 'intro' | 'start' | 'globe' | 'playing';
+export type GameScreen = 'intro' | 'start' | 'globe' | 'playing' | 'puzzle' | 'terminal';
 
 export type GameplayPhase = 'briefing' | 'countdown' | 'active' | 'paused' | 'won' | 'lost';
 
@@ -170,6 +170,34 @@ export interface StageRecord {
   bestChain: number;
 }
 
+export type PuzzleZoneId =
+  | 'checkin'
+  | 'baggage'
+  | 'cafe'
+  | 'security'
+  | 'tower'
+  | 'lounge'
+  | 'gates'
+  | 'plaza';
+
+export type PuzzleZoneLevels = Record<PuzzleZoneId, number>;
+
+export interface PuzzleSaveData {
+  currentLevel: number;
+  highestCleared: number;
+  stars: number;
+  totalStarsEarned: number;
+  streak: number;
+  bestStreak: number;
+  boosters: {
+    undo: number;
+    shuffle: number;
+    magnet: number;
+  };
+  terminalZones: PuzzleZoneLevels;
+  levelBestStars: Record<number, number>;
+}
+
 export interface SaveData {
   playerName: string;
   language: 'en' | 'tr' | 'fa' | 'ar' | 'es' | 'fr';
@@ -183,6 +211,7 @@ export interface SaveData {
   equippedSkin: string;
   stages: Record<string, StageRecord>;
   settings: Settings;
+  puzzle: PuzzleSaveData;
 }
 
 export interface ProjectedBagTag {

@@ -9,6 +9,7 @@ import {
   Lock,
   Plane,
   Play,
+  Puzzle,
   SlidersHorizontal,
   Star,
   Store,
@@ -36,6 +37,7 @@ interface GlobeScreenProps {
   onOpenAirport: (stage: number) => void;
   onQuickStart: () => void;
   onStartEndless: () => void;
+  onOpenPuzzle: () => void;
   onOpenMissions: () => void;
   onOpenShop: () => void;
   onOpenSettings: () => void;
@@ -55,6 +57,7 @@ export function GlobeScreen({
   onOpenAirport,
   onQuickStart,
   onStartEndless,
+  onOpenPuzzle,
   onOpenMissions,
   onOpenShop,
   onOpenSettings,
@@ -79,17 +82,17 @@ export function GlobeScreen({
 
   return (
     <div className="globe-screen world-map-bg">
-      {/* Top Bar — Shop + Missions + Settings (fits cleanly at 393px width) */}
+      {/* Top Bar — Shop + Missions + Baggage Jam + Settings (fits cleanly at 393px width) */}
       <div className="globe-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           <button
             id="btn-globe-shop"
             className="globe-progress-pill shop-chip"
             onClick={onOpenShop}
             aria-label={t.shop}
           >
-            <Store size={15} />
-            <Coins size={14} color="#e09a00" fill="#ffcf2e" />
+            <Store size={14} />
+            <Coins size={13} color="#e09a00" fill="#ffcf2e" />
             <span>{coins}</span>
           </button>
           <button
@@ -98,9 +101,18 @@ export function GlobeScreen({
             onClick={onOpenMissions}
             aria-label={t.missions}
           >
-            <Award size={15} color="#4f46e5" />
+            <Award size={14} color="#4f46e5" />
             <span>{t.missions}</span>
             {hasClaimableMission && <span className="notif-dot" aria-label="Reward ready" />}
+          </button>
+          <button
+            id="btn-globe-puzzle"
+            className="globe-progress-pill jam-chip"
+            onClick={onOpenPuzzle}
+            aria-label={t.baggageJam}
+          >
+            <Puzzle size={14} color="#7c3aed" />
+            <span>Jam</span>
           </button>
         </div>
 

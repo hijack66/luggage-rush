@@ -121,6 +121,30 @@ export interface TranslationPack {
   rankedUp: string;
   endlessComplete: string;
   xpLabel: string;
+  baggageJam: string;
+  myTerminal: string;
+  arcadeMode: string;
+  puzzleLevel: string;
+  holdingTray: string;
+  nextUp: string;
+  undo: string;
+  shuffle: string;
+  vipMagnet: string;
+  tapFreeBagsHint: string;
+  bayCleared: string;
+  terminalJam: string;
+  terminalJamCopy: string;
+  rescueSlot: string;
+  upgradeTerminal: string;
+  nextLevel: string;
+  streakLabel: string;
+  buildZone: string;
+  maxLevel: string;
+  terminalTier: string;
+  playPuzzle: string;
+  freeLabel: string;
+  openingPuzzle: string;
+  openingTerminal: string;
 }
 
 const EN: TranslationPack = {
@@ -237,6 +261,30 @@ const EN: TranslationPack = {
   rankedUp: 'Rank Up!',
   endlessComplete: 'Endless Rush Complete!',
   xpLabel: 'XP',
+  baggageJam: 'Baggage Jam',
+  myTerminal: 'My Terminal',
+  arcadeMode: 'Arcade',
+  puzzleLevel: 'Bay',
+  holdingTray: 'Holding Tray',
+  nextUp: 'Next',
+  undo: 'Undo',
+  shuffle: 'Shuffle',
+  vipMagnet: 'VIP Magnet',
+  tapFreeBagsHint: 'Tap free suitcases with a clear path to the top exit!',
+  bayCleared: 'Baggage Bay Cleared!',
+  terminalJam: 'Holding Tray Full!',
+  terminalJamCopy: 'No open tray slots left for this color. Add a rescue slot or retry!',
+  rescueSlot: '+1 Slot Rescue',
+  upgradeTerminal: 'Upgrade My Terminal',
+  nextLevel: 'Next Bay',
+  streakLabel: 'Streak',
+  buildZone: 'Upgrade',
+  maxLevel: 'MAX',
+  terminalTier: 'Terminal Rank',
+  playPuzzle: 'Play Baggage Jam',
+  freeLabel: 'FREE',
+  openingPuzzle: 'Loading Baggage Jam...',
+  openingTerminal: 'Entering My Terminal...',
 };
 
 const TR: TranslationPack = {
@@ -348,6 +396,30 @@ const TR: TranslationPack = {
   rankedUp: 'Rütbe Atladın!',
   endlessComplete: 'Sonsuz Mod Bitti!',
   xpLabel: 'XP',
+  baggageJam: 'Bagaj Bulmaca',
+  myTerminal: 'Terminalim',
+  arcadeMode: 'Arcade',
+  puzzleLevel: 'Peron',
+  holdingTray: 'Bekleme Tepsisi',
+  nextUp: 'Sıradaki',
+  undo: 'Geri Al',
+  shuffle: 'Karıştır',
+  vipMagnet: 'VIP Mıknatıs',
+  tapFreeBagsHint: 'Üst çıkışa yolu açık bavullara dokun!',
+  bayCleared: 'Peron Temizlendi!',
+  terminalJam: 'Tepsi Doldu!',
+  terminalJamCopy: 'Boş yuva kalmadı. Kurtarma yuvası ekle veya tekrar dene!',
+  rescueSlot: '+1 Yuva Kurtar',
+  upgradeTerminal: 'Terminalimi Geliştir',
+  nextLevel: 'Sonraki Peron',
+  streakLabel: 'Seri',
+  buildZone: 'Geliştir',
+  maxLevel: 'MAKS',
+  terminalTier: 'Terminal Seviyesi',
+  playPuzzle: 'Bagaj Bulmaca Oyna',
+  freeLabel: 'ÜCRETSİZ',
+  openingPuzzle: 'Bagaj Bulmaca açılıyor...',
+  openingTerminal: 'Terminalime giriliyor...',
 };
 
 const FA: TranslationPack = {
@@ -459,6 +531,30 @@ const FA: TranslationPack = {
   rankedUp: 'ارتقای رتبه!',
   endlessComplete: 'پایان حالت بی‌نهایت!',
   xpLabel: 'XP',
+  baggageJam: 'پازل چمدان',
+  myTerminal: 'ترمینال من',
+  arcadeMode: 'آرکید',
+  puzzleLevel: 'بخش',
+  holdingTray: 'سینی انتظار',
+  nextUp: 'بعدی',
+  undo: 'برگشت',
+  shuffle: 'بُر زدن',
+  vipMagnet: 'آهنربای VIP',
+  tapFreeBagsHint: 'روی چمدان‌هایی بزنید که راهشان به خروجی بالا باز است!',
+  bayCleared: 'بخش چمدان پاکسازی شد!',
+  terminalJam: 'سینی انتظار پر شد!',
+  terminalJamCopy: 'جای خالی باقی نمانده. جایگاه اضافه باز کنید یا دوباره تلاش کنید!',
+  rescueSlot: '+۱ جایگاه نجات',
+  upgradeTerminal: 'ارتقای ترمینال من',
+  nextLevel: 'مرحله بعدی',
+  streakLabel: 'برد پیاپی',
+  buildZone: 'ارتقا',
+  maxLevel: 'کامل',
+  terminalTier: 'رتبه ترمینال',
+  playPuzzle: 'بازی پازل چمدان',
+  freeLabel: 'رایگان',
+  openingPuzzle: 'در حال باز کردن پازل چمدان...',
+  openingTerminal: 'ورود به ترمینال من...',
 };
 
 const AR: TranslationPack = {
@@ -534,6 +630,30 @@ const AR: TranslationPack = {
   rankedUp: 'ترقية!',
   endlessComplete: 'انتهى الوضع اللانهائي!',
   xpLabel: 'XP',
+  baggageJam: 'لغز الأمتعة',
+  myTerminal: 'محطتي',
+  arcadeMode: 'أركيد',
+  puzzleLevel: 'رصيف',
+  holdingTray: 'صينية الانتظار',
+  nextUp: 'التالي',
+  undo: 'تراجع',
+  shuffle: 'خلط',
+  vipMagnet: 'مغناطيس VIP',
+  tapFreeBagsHint: 'اضغط على الحقائب التي لها مسار مفتوح نحو المخرج العلوي!',
+  bayCleared: 'تم تفريغ الرصيف!',
+  terminalJam: 'امتلات الصينية!',
+  terminalJamCopy: 'لا توجد خانة فارغة. افتح خانة إنقاذ أو أعد المحاولة!',
+  rescueSlot: '+1 خانة إنقاذ',
+  upgradeTerminal: 'طوّر محطتي',
+  nextLevel: 'الرصيف التالي',
+  streakLabel: 'سلسلة',
+  buildZone: 'ترقية',
+  maxLevel: 'الأقصى',
+  terminalTier: 'مستوى المحطة',
+  playPuzzle: 'العب لغز الأمتعة',
+  freeLabel: 'مجاني',
+  openingPuzzle: 'جارٍ فتح لغز الأمتعة...',
+  openingTerminal: 'جارٍ الدخول إلى محطتي...',
 };
 
 const ES: TranslationPack = {
@@ -586,6 +706,30 @@ const ES: TranslationPack = {
   rankedUp: '¡Subiste de rango!',
   endlessComplete: '¡Modo Sin Fin terminado!',
   xpLabel: 'XP',
+  baggageJam: 'Baggage Jam',
+  myTerminal: 'Mi Terminal',
+  arcadeMode: 'Arcade',
+  puzzleLevel: 'Bahía',
+  holdingTray: 'Bandeja',
+  nextUp: 'Siguiente',
+  undo: 'Deshacer',
+  shuffle: 'Mezclar',
+  vipMagnet: 'Imán VIP',
+  tapFreeBagsHint: '¡Toca maletas libres con camino abierto arriba!',
+  bayCleared: '¡Bahía despejada!',
+  terminalJam: '¡Bandeja llena!',
+  terminalJamCopy: 'No quedan espacios. ¡Añade un espacio de rescate o reintenta!',
+  rescueSlot: '+1 Rescate',
+  upgradeTerminal: 'Mejorar Mi Terminal',
+  nextLevel: 'Siguiente Bahía',
+  streakLabel: 'Racha',
+  buildZone: 'Mejorar',
+  maxLevel: 'MÁX',
+  terminalTier: 'Nivel Terminal',
+  playPuzzle: 'Jugar Baggage Jam',
+  freeLabel: 'GRATIS',
+  openingPuzzle: 'Cargando Baggage Jam...',
+  openingTerminal: 'Abriendo Mi Terminal...',
 };
 
 const FR: TranslationPack = {
@@ -638,6 +782,30 @@ const FR: TranslationPack = {
   rankedUp: 'Nouveau rang !',
   endlessComplete: 'Mode Infini terminé !',
   xpLabel: 'XP',
+  baggageJam: 'Baggage Jam',
+  myTerminal: 'Mon Terminal',
+  arcadeMode: 'Arcade',
+  puzzleLevel: 'Baie',
+  holdingTray: 'Plateau',
+  nextUp: 'Suivant',
+  undo: 'Annuler',
+  shuffle: 'Mélanger',
+  vipMagnet: 'Aimant VIP',
+  tapFreeBagsHint: 'Touchez les valises libres avec un chemin vers la sortie !',
+  bayCleared: 'Baie vidée !',
+  terminalJam: 'Plateau plein !',
+  terminalJamCopy: 'Plus de place libre. Ajoutez un emplacement ou réessayez !',
+  rescueSlot: '+1 Secours',
+  upgradeTerminal: 'Améliorer Mon Terminal',
+  nextLevel: 'Baie suivante',
+  streakLabel: 'Série',
+  buildZone: 'Améliorer',
+  maxLevel: 'MAX',
+  terminalTier: 'Rang Terminal',
+  playPuzzle: 'Jouer à Baggage Jam',
+  freeLabel: 'GRATUIT',
+  openingPuzzle: 'Chargement Baggage Jam...',
+  openingTerminal: 'Ouverture Mon Terminal...',
 };
 
 const PACKS: Record<LanguageCode, TranslationPack> = {

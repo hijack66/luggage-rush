@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BaggageJamScreen } from './components/BaggageJamScreen';
 import { BriefingModal } from './components/BriefingModal';
 import { GameplayHUD } from './components/GameplayHUD';
 import { GlobeScreen } from './components/GlobeScreen';
@@ -9,24 +10,33 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShopModal } from './components/ShopModal';
 import { StartScreen } from './components/StartScreen';
 import { StudioIntro } from './components/StudioIntro';
+import { TerminalBuilderScreen } from './components/TerminalBuilderScreen';
 import { TornPassGameOver } from './components/TornPassGameOver';
 import { TrolleyTransition } from './components/TrolleyTransition';
 import { AIRPORTS, ENDLESS_STAGE } from './game/airports';
 import { audio } from './game/audio';
 import { GameScene } from './game/GameScene';
 import { getLanguageMeta, getTranslations, type LanguageCode } from './game/i18n';
+import type { PuzzleWinSummary } from './game/puzzle/puzzleEngine';
+import { hasAffordableTerminalUpgrade } from './game/puzzle/terminalData';
 import { getSkinById } from './game/skins';
 import {
   claimMissionReward,
+  consumePuzzleBooster,
   createInitialSave,
   loadSave,
   persistSave,
+  recordPuzzleLoss,
+  recordPuzzleWin,
   recordStageResult,
+  spendCoinsForRescue,
+  upgradeTerminalZone,
 } from './game/storage';
 import type {
   GameplayPhase,
   GameScreen,
   HudSnapshot,
+  PuzzleZoneId,
   SaveData,
   Settings,
   StageResult,
@@ -86,6 +96,7 @@ export function App() {
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [transitionActive, setTransitionActive] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState<string>('');
+  const [terminalReturnTo, setTerminalReturnTo] = useState<'start' | 'puzzle'>('start');
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const gameSceneRef = useRef<GameScene | null>(null);
@@ -104,6 +115,15 @@ export function App() {
   const hasClaimableMission = useMemo(
     () => save.missions.some((m) => !m.claimed && m.progress >= m.target),
     [save.missions],
+  );
+  const terminalUpgradeReady = useMemo(
+    () =>
+      hasAffordableTerminalUpgrade(
+        save.puzzle.terminalZones,
+        save.puzzle.stars,
+        save.coins,
+      ),
+    [save.puzzle.terminalZones, save.puzzle.stars, save.coins],
   );
 
   useEffect(() => {
@@ -192,7 +212,11 @@ export function App() {
           ? activeAirport.theme.bgTop
           : screen === 'start'
             ? '#24cfa6'
-            : '#71c8ee';
+            : screen === 'puzzle'
+              ? '#e9f2fc'
+              : screen === 'terminal'
+                ? '#eef5fc'
+                : '#71c8ee';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', screen === 'start' ? '#4cc4ff' : color);
     document.documentElement.style.backgroundColor = color;
@@ -365,6 +389,83 @@ export function App() {
     activeEndlessRef.current = false;
   };
 
+  const openPuzzleMode = useCallback(() => {
+    requestAutoFullscreen();
+    runWithCascade(
+      getTranslations(saveRef.current.language).openingPuzzle,
+      () => {
+        setScreen('puzzle');
+        audio.setMusicMode('ambient');
+      },
+      true,
+    );
+  }, [runWithCascade]);
+
+  const openTerminalScreen = useCallback(
+    (returnTo: 'start' | 'puzzle') => {
+      setTerminalReturnTo(returnTo);
+      requestAutoFullscreen();
+      runWithCascade(getTranslations(saveRef.current.language).openingTerminal, () => {
+        setScreen('terminal');
+        audio.setMusicMode('ambient');
+      });
+    },
+    [runWithCascade],
+  );
+
+  const handlePuzzleWin = useCallback(
+    (level: number, summary: PuzzleWinSummary, isBoss: boolean) => {
+      const outcome = recordPuzzleWin(saveRef.current, {
+        level,
+        starsEarned: summary.starsEarned,
+        coinsEarned: summary.coinsEarned,
+        xpEarned: summary.xpEarned,
+        isBoss,
+      });
+      saveRef.current = outcome.save;
+      setSave(outcome.save);
+      return {
+        rankedUpTo: outcome.rankedUpTo,
+        newStreak: outcome.newStreak,
+        boosterGift: outcome.boosterGift,
+      };
+    },
+    [],
+  );
+
+  const handlePuzzleLoss = useCallback(() => {
+    const next = recordPuzzleLoss(saveRef.current);
+    saveRef.current = next;
+    setSave(next);
+  }, []);
+
+  const handleConsumePuzzleBooster = useCallback(
+    (kind: 'undo' | 'shuffle' | 'magnet', coinCost: number) => {
+      const res = consumePuzzleBooster(saveRef.current, kind, coinCost);
+      if (!res.ok) return false;
+      saveRef.current = res.save;
+      setSave(res.save);
+      return true;
+    },
+    [],
+  );
+
+  const handleSpendPuzzleRescue = useCallback((coinCost: number) => {
+    const res = spendCoinsForRescue(saveRef.current, coinCost);
+    if (!res.ok) return false;
+    saveRef.current = res.save;
+    setSave(res.save);
+    return true;
+  }, []);
+
+  const handleUpgradeTerminalZone = useCallback((zoneId: PuzzleZoneId) => {
+    const res = upgradeTerminalZone(saveRef.current, zoneId);
+    if (res.upgradedTo === null) return null;
+    saveRef.current = res.save;
+    setSave(res.save);
+    return res.upgradedTo;
+  }, []);
+
   return (
     <div className="app-shell">
       {screen === 'intro' && <StudioIntro onDone={handleIntroDone} />}
@@ -372,6 +473,10 @@ export function App() {
       {screen === 'start' && (
         <StartScreen
           playerName={save.playerName}
+          puzzleLevel={save.puzzle.currentLevel}
+          puzzleStars={save.puzzle.stars}
+          puzzleStreak={save.puzzle.streak}
+          terminalUpgradeReady={terminalUpgradeReady}
           t={t}
           isRtl={isRtl}
           onSaveName={handleSavePlayerName}
@@ -391,6 +496,8 @@ export function App() {
               true,
             );
           }}
+          onStartPuzzle={openPuzzleMode}
+          onOpenTerminal={() => openTerminalScreen('start')}
         />
       )}
 
@@ -409,6 +516,7 @@ export function App() {
           onOpenAirport={enterAirport}
           onQuickStart={() => enterAirport(save.unlockedStage)}
           onStartEndless={enterEndless}
+          onOpenPuzzle={openPuzzleMode}
           onOpenMissions={() => {
             audio.unlock();
             audio.playClick();
@@ -423,6 +531,43 @@ export function App() {
             audio.unlock();
             audio.playClick();
             setSettingsOpen(true);
+          }}
+        />
+      )}
+
+      {screen === 'puzzle' && (
+        <BaggageJamScreen
+          save={save}
+          t={t}
+          isRtl={isRtl}
+          onRecordWin={handlePuzzleWin}
+          onRecordLoss={handlePuzzleLoss}
+          onConsumeBooster={handleConsumePuzzleBooster}
+          onSpendRescue={handleSpendPuzzleRescue}
+          onOpenTerminal={() => openTerminalScreen('puzzle')}
+          onOpenSettings={() => {
+            audio.unlock();
+            audio.playClick();
+            setSettingsOpen(true);
+          }}
+          onBackHome={() => {
+            runWithCascade(t.home, () => setScreen('start'));
+          }}
+        />
+      )}
+
+      {screen === 'terminal' && (
+        <TerminalBuilderScreen
+          save={save}
+          t={t}
+          isRtl={isRtl}
+          onUpgradeZone={handleUpgradeTerminalZone}
+          onPlayPuzzle={openPuzzleMode}
+          onBack={() => {
+            runWithCascade(
+              terminalReturnTo === 'puzzle' ? t.openingPuzzle : t.home,
+              () => setScreen(terminalReturnTo),
+            );
           }}
         />
       )}

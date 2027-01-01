@@ -24,7 +24,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#b91c40',
     text: '#ffffff',
     shape: 'circle',
-    sprites: ['s1_1', 's1_6', 's3_1', 's3_10'],
+    sprites: ['s1_6', 's1_8', 's3_0', 's3_27'],
   },
   cobalt: {
     id: 'cobalt',
@@ -34,7 +34,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#1a54ba',
     text: '#ffffff',
     shape: 'triangle',
-    sprites: ['s1_0', 's1_7', 's3_2', 's3_11'],
+    sprites: ['s1_1', 's1_13', 's3_4', 's3_9'],
   },
   amber: {
     id: 'amber',
@@ -44,7 +44,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#c48604',
     text: '#1b1f3e',
     shape: 'star',
-    sprites: ['s1_2', 's1_8', 's3_3', 's3_12'],
+    sprites: ['s1_5', 's1_11', 's3_1', 's3_47'],
   },
   mint: {
     id: 'mint',
@@ -54,7 +54,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#118c6e',
     text: '#10243a',
     shape: 'square',
-    sprites: ['s1_3', 's1_9', 's3_4', 's3_13'],
+    sprites: ['s1_3', 's3_2', 's3_18', 's3_5'],
   },
   violet: {
     id: 'violet',
@@ -64,7 +64,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#5c24c2',
     text: '#ffffff',
     shape: 'diamond',
-    sprites: ['s1_5', 's1_11', 's3_0', 's3_15'],
+    sprites: ['s1_0', 's1_12', 's3_3', 's3_14'],
   },
   tangerine: {
     id: 'tangerine',
@@ -74,7 +74,7 @@ export const JAM_COLORS: Record<JamColorId, JamColorSpec> = {
     dark: '#c44d06',
     text: '#ffffff',
     shape: 'hex',
-    sprites: ['s1_12', 's1_14', 's3_9', 's3_17'],
+    sprites: ['s1_2', 's3_17', 's3_8', 's3_21'],
   },
 };
 
